@@ -6,10 +6,12 @@
 
 A read-only TypeScript library for dated fund observations, disclosed holdings, annual revenue and official reference rates. Each result keeps the source, units and observation date where known. No database, agent runtime, model or account is required for the offline demo.
 
-Version 1.2.0 adds the `fundlix-data-mcp` stdio server. It exposes discovery, descriptions, the synthetic offline example and caller-supplied local observations. It makes no network requests by default and has no MCP SDK runtime dependency. An explicit `--public-sofr` flag enables only the public New York Fed SOFR series. See the [MCP setup and tool contract](MCP.md).
+Version 1.3.0 adds Node 25.9 support, optional Alpaca IEX daily bars and a separate forward-adjusted ETF reader for HiThink. See the [API guide](API.md) for price conventions and access requirements.
+
+Version 1.2.0 introduced the `fundlix-data-mcp` stdio server. It exposes discovery, descriptions, the synthetic offline example and caller-supplied local observations. It makes no network requests by default and has no MCP SDK runtime dependency. An explicit `--public-sofr` flag enables only the public New York Fed SOFR series. See the [MCP setup and tool contract](MCP.md).
 
 ```sh
-npm install --save-exact @fundlix/data@1.2.0
+npm install --save-exact @fundlix/data@1.3.0
 npx fundlix-data
 ```
 
@@ -52,7 +54,7 @@ See the [1.x API and error codes](API.md) and [manager disclosure check](https:/
 
 ## Build from source
 
-Use Node 22.23.2+, 24.12.0+ or 26.15.1+ within the corresponding major.
+Use Node 22.23.2+, 24.12.0+, 25.9.0+ or 26.15.1+ within each major. Node 25 compatibility starts with 1.3.0. [Node 25 reached end of life](https://github.com/nodejs/Release/blob/main/schedule.json) on 2026-06-01. Prefer a maintained LTS release for new installations.
 
 ```sh
 git clone https://github.com/hpoenixf/fundlix-data.git
@@ -63,7 +65,7 @@ npm run verify:package
 npm pack --ignore-scripts
 mkdir ../fundlix-consumer && cd ../fundlix-consumer
 npm init -y
-npm install --offline --ignore-scripts ../fundlix-data/fundlix-data-1.2.0.tgz
+npm install --offline --ignore-scripts ../fundlix-data/fundlix-data-1.3.0.tgz
 ./node_modules/.bin/fundlix-data
 ```
 
@@ -105,3 +107,5 @@ The Fundlix maintainers own this repository. Before publishing, verify npm scope
 With personal authorization, run `./node_modules/.bin/fundlix-data hithink-month --live VERIFIED_THSCODE A CNY`. The response keeps the latest available dated value and each reported day, including missing values. The [research instructions](https://github.com/hpoenixf/fundlix-data/blob/main/skills/fund-nav-research/SKILL.md) explain how to compare with a manager disclosure.
 
 The ESM function `readHiThinkNavMonth` also accepts `checkSnapshot: true` to make one extra discovery read. The undated snapshot may be different or unverified and cannot replace any dated NAV. All HiThink reads have an 8-second timeout per attempt, at most two active operations per module instance and no response cache. Excess requests return `busy`. The default is no retry. With `retryRateLimit: true`, a per-second rate limit allows one retry after one second. Pass an AbortSignal as `signal` to cancel. Daily limits, authorization failure and timeouts stop immediately. See the [provider policy](https://github.com/hpoenixf/fundlix-data/blob/main/PROVIDERS.md).
+
+See the [dated manager disclosure checks](README.zh-CN.md#来源核对记录) for feeder classes, their target ETF, QDII valuation dates and two reported weights. These historical checks do not verify vendor access. See the [1.3.0 API](API.md#readers-added-in-130) and [provider decisions](PROVIDERS.md) for optional snapshot checks, adjusted ETF history, Alpaca and Yahoo Finance.

@@ -7,3 +7,9 @@ description: Check a confirmed OTC fund share class against a dated unit NAV and
 2. Only use an already authorized local host. Do not sign up, pay, ask for a key in chat, log responses, or send licensed data to a model. If permission is absent, use the offline sample and label it synthetic.
 3. On the authorized host run `fundlix-data hithink-month --live VERIFIED_THSCODE CLASS CURRENCY`. Inspect the latest dated unit NAV and monthly list locally. For an exact date use `fundlix-data hithink-nav --live VERIFIED_THSCODE CLASS YYYY-MM-DD CURRENCY`. A gap must stay missing, even on a weekend.
 4. Open the manager disclosure for that same class and date. Compare currency per share at its displayed precision. Record provenance, valuation date, retrieval time, unknown publication date, request-only identity, precision and any discrepancy within the permitted local scope. If the manager or provider cannot be verified, report that gap. Never treat a snapshot alone as a dated observation.
+
+## Offline rehearsal
+
+In an empty directory with Node and npm, install `npm install --save-exact @fundlix/data@1.3.0`. Run `./node_modules/.bin/fundlix-data --example > sample.json` in a POSIX shell, then `./node_modules/.bin/fundlix-data --input sample.json`. Verify the synthetic SSE 510300 unit NAV on 2028-02-29, CNY per share, share class null, disclosed 2028-03-01, source synthetic:unit-nav. This synthetic ETF sample cannot establish an OTC share class. Change only query.on to 2028-03-02 and require missing.
+
+For a host requesting structured access, use the installed fundlix-data-mcp executable with no flags, query_data on fund-observations.sample and the same two queries. Verify the same source, dates and missing result. Do not enable network access for this exercise. Stop the process and remove its host configuration to revoke access. A shell-only user can keep the CLI without registering MCP.

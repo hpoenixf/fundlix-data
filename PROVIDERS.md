@@ -18,3 +18,34 @@ Set keys in a local secret store only. Disable reads by removing credentials and
 - Public requests use [BLS v1](https://www.bls.gov/developers/api_signature.htm) and [New York Fed reference rates](https://www.newyorkfed.org/markets/reference-rates/sofr). Cite the publisher, series and observation period. Check revision and republication policies separately.
 - [Alpha Vantage](https://www.alphavantage.co/terms_of_service/) and [Twelve Data](https://twelvedata.com/terms) require the caller's own entitlement. No paid plan, account access, caching, redistribution or public display rights are assumed. The package returns the single requested observation for private use.
 - The host injects credentials. FRED and Alpha Vantage require a query key on an outbound HTTPS request, so use only trusted transports without URL logging. Never pass credentials in CLI arguments, copy request URLs, expose raw provider errors, or attach raw responses to issues.
+
+## Decisions checked on 2026-12-19
+
+### Yahoo Finance (#16)
+
+**No automated quotes.** The [Yahoo API terms](https://legal.yahoo.com/us/en/yahoo/terms/product-atos/apitnc/index.html) describe authorized credentials, account-specific access and restricted display under “Display of Content”. We could not establish a Finance quote endpoint or license available to this project for the following uses.
+
+| Use | Decision |
+| --- | --- |
+| One person's research | Link to [the original IVV page](https://finance.yahoo.com/quote/IVV/). No automated reads, including anonymous access. |
+| Open-source distribution | Ship neither a Yahoo client nor quote fixtures. The software license grants no data rights. |
+| Hosted service | No delegated access, proxy, model transfer or redistribution. |
+| Cache | No storage or reuse. No authorized retention interval established. |
+| Display | No embedded quotes. No verified feed, delay, quota or permitted attribution terms for this application. |
+
+Revisit only with a Yahoo agreement specifying the endpoint, permitted users, display and retention rights. For independently licensed local data, use the [local file contract](API.md). Filing revenue is available separately from SEC. For historical single-venue prices see Alpaca below.
+
+### Alpaca Basic (#14)
+
+Check [market data plans](https://docs.alpaca.markets/us/docs/about-market-data-api) and [historical bars](https://docs.alpaca.markets/us/reference/stockbarsingle-1). The published Basic equity plan covers US stocks and ETFs, lists history since 2016, a recent 15-minute restriction and 200 historical API calls per minute. The adapter deliberately selects IEX alone and excludes the current New York calendar day. Local eligibility, account terms and entitlements must be confirmed by the account holder. No signup, paid upgrade or broker operation is performed. A key pair can have wider authority than this reader. Use an isolated authorized host, remove the variables to disable it and revoke the pair at Alpaca if needed. No cache, public snapshots, sharing or hosted display.
+
+### HiThink and Wind (#5–10)
+
+Use the [vendor console](https://fuyao.aicubes.cn/admin/) to check personal access and revoke keys. Inject HITHINK_FINANCE_API_KEY only for an approved read. Remove it to disable calls. The transport allows only the NAV series, optional NAV snapshot, holdings, stock/bond dates and histories, and one ETF daily history path. There is no licensed cache to expire or reuse. Only an explicit per-second quota response can trigger the optional one-second retry. An unidentified 429 stops.
+
+The [daily contract](https://github.com/Hithink-Tech-Org/Financial-API/blob/main/docs/api/fund/fund-market.md#market-historical) defines even adjust=null as **forward adjusted**. The [Wind reader](https://github.com/hpoenixf/fundlix/blob/main/docs/wind-fund-mcp.zh-CN.md) requests unadjusted closes. Do not compute a three-session difference, infer a currency, or use a price tolerance to hide this mismatch. A comparable feed, confirmed identifiers, currency, quote precision and both entitlements are prerequisites for a real comparison. The separate local comparison tests exercise synthetic unadjusted prices only.
+
+### US public sources (#13, #15)
+
+- The SEC reader issues two identified requests with at least one second between starts per reader. Coordinate aggregate access across processes under [SEC fair access](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data). Supply only a contact approved for external transmission. On failed refresh no expired result is returned.
+- The [DGS10 series page](https://fred.stlouisfed.org/series/DGS10) credits the Board of Governors of the Federal Reserve System (US) and specifies “Public Domain: Citation Requested”. Attribute the Board via FRED and retain the observation and vintage dates. See the [observations API](https://fred.stlouisfed.org/docs/api/fred/series_observations.html). No storage, model transfer or automatic planning assumption is enabled. Historical yields and CPI do not set expected future returns or inflation.

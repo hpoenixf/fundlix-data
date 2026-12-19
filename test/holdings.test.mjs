@@ -115,3 +115,22 @@ test('reject missing keys, invalid identifiers, mixed reports and invalid positi
     );
   }
 });
+
+test('two quarterly disclosures retain separate weights, dates and unknown historical denominator', async () => {
+  for (const [end, disclosed, weight] of [
+    ['2026-06-30', '2026-07-21', 2.5],
+    ['2026-09-30', '2026-10-27', 3.25]
+  ]) {
+    const report = { ...period, end_date_ms: ms(end) };
+    const position = { ...stock, ...report, publish_date_ms: ms(disclosed), hold_ratio: weight };
+    const { result } = read([ok([report]), ok([position])], {
+      history: { ...history, end }, knownBy: disclosed
+    });
+    const data = await result;
+    assert.equal(data.reportPeriodEnd, end);
+    assert.equal(data.holdings[0].disclosedOn, disclosed);
+    assert.equal(data.holdings[0].weightPercent, weight);
+    assert.equal(data.holdings[0].denominator, null);
+    assert.equal(data.coverage, 'reported-subset');
+  }
+});

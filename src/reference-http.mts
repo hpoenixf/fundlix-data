@@ -31,13 +31,12 @@ export async function referenceGet(
   url: URL,
   options: ReferenceOptions,
   parse: (body: Record<string, unknown>) => Parsed,
-  authorization?: string,
+  authHeaders?: Record<string, string>,
   parseBadRequest = false
 ) {
   const timeout = AbortSignal.timeout(20000);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (authorization) headers.Authorization = authorization;
+  const headers: Record<string, string> = { Accept: 'application/json', ...authHeaders };
   let received = false;
   try {
     signal.throwIfAborted();

@@ -86,6 +86,8 @@ test('bounded backoff applies once to per-second limits only', async (t) => {
   for (const [status, body, expected] of [
     [429, { code: 4001, message: 'daily_limited' }, 'daily-limited'],
     [403, { code: 4001 }, 'forbidden'],
+    [429, { code: 4001 }, 'rate-limited'],
+    [429, { message: 'unknown' }, 'rate-limited'],
     [200, { code: 2003 }, 'forbidden']
   ]) {
     calls = 0;

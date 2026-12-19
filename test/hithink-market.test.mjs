@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  readHiThinkAdjustedCloses as read,
+  readHiThinkNavMonth,
+  readHiThinkHoldings
+} from '../src/index.mts';
+import { readItems } from '../src/hithink-http.mts';
+
+const options = {
+  thscode: '510300.SH',
+  from: '2025-01-06',
+  through: '2025-01-08',
+  apiKey: 'synthetic'
+};
+const date_ms = Date.parse('2025-01-06T00:00:00+08:00');
+const row = { date_ms, close_price: 2.123 };
+const data = { thscode: options.thscode, interval: '1d', adjust: null, item: [row] };
+const reply = (body) => Response.json({ code: 0, data: body });
+
+test('adjust:null is forward adjusted, with gaps and unknown currency preserved', async () => {
+  let request;
+  const result = await read({
+    ...options,
+    fetchImpl: async (url) => {
+      request = url;
+      return reply({
+        ...data,
+        item: [{ date_ms: date_ms + 2 * 86400000, close_price: null }, row]
+      });
+    }
+  });
+  assert.equal(request.pathname, '/api/fund/market/historical');
+  assert.equal(request.searchParams.get('start'), String(date_ms));
+  assert.equal(request.searchParams.get('end'), String(date_ms + 2 * 86400000));
+  assert.equal(result.basis, 'close-forward-adjusted');
+  assert.equal(result.unadjustedComparison, 'incomparable');
+  assert.equal(result.currency, null);
+  assert.deepEqual(result.observations, [
+    { observedOn: options.from, value: '2.123' },
+    { observedOn: options.through, value: null }
+  ]);
+  assert.equal(
+    (await read({ ...options, fetchImpl: async () => reply({ ...data, item: [] }) })).status,
+    'missing'
+  );
+  for (const change of [
+    { thscode: '510300.SZ' },
+    { adjust: 'raw' },
+    { interval: '5m' },
+    { item: [row, row] },
+    { item: [{ date_ms, unit_nav: 1 }] },
+    { item: [{ ...row, date_ms: 1 }] }
+  ]) {
+    assert.equal(
+      (await read({ ...options, fetchImpl: async () => reply({ ...data, ...change }) })).status,
+      'invalid-response'
+    );
+  }
+  await assert.rejects(read({ ...options, through: '2025-02-06' }), /INVALID_RANGE/);
+  await assert.rejects(read({ ...options, thscode: '510300.OF' }), /INVALID_CONTRACT/);
+});
+
+test('only approved GET paths can receive a key and conflicting envelope identities fail closed', async () => {
+  let calls = 0;
+  const transport = {
+    apiKey: 'synthetic',
+    fetchImpl: async () => {
+      calls++;
+      return reply(data);
+    }
+  };
+  for (const path of [
+    'https://fuyao.aicubes.cn/api/meta/tickers/search',
+    'https://other.invalid/api/fund/performance/nav'
+  ]) {
+    assert.equal((await readItems(new URL(path), transport)).status, 'forbidden');
+  }
+  assert.equal(calls, 0);
+  const args = { ...transport, thscode: '999999.SYN' };
+  assert.equal((await readHiThinkHoldings(args)).status, 'invalid-response');
+  assert.equal(
+    (
+      await readHiThinkNavMonth({
+        ...args,
+        currency: 'CNY',
+        fund: { market: 'CN-OTC', code: '999999', shareClass: 'A' }
+      })
+    ).status,
+    'invalid-response'
+  );
+  assert.equal(calls, 2);
+});
