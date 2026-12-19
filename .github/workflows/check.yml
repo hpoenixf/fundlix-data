@@ -21,3 +21,20 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
       - run: npm run verify:package
+      - name: Read the pinned public Fundlix CLI and synthetic SEC regression tests
+        if: matrix.node == '24.24.0'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: hpoenixf/fundlix
+          ref: 61d1ae56f0556d7f4be14ef000f71ec362a129b9
+          path: host-fixture
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /src/sec-edgar-cli.mjs
+            /src/finance/sec-edgar-annual-revenue.mts
+            /test/sec-edgar-cli.test.mjs
+            /test/fixtures/sec-edgar-annual-revenue.mjs
+      - name: Verify the existing Fundlix CLI against the installed tarball
+        if: matrix.node == '24.24.0'
+        run: node scripts/verify-package.mjs --host host-fixture

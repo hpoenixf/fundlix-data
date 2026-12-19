@@ -2,10 +2,16 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname, delimiter } from 'node:path';
+import { verifyHost } from './host-compatibility.mjs';
 import assert from 'node:assert/strict';
 
 process.env.PATH = dirname(process.execPath) + delimiter + process.env.PATH;
 console.log('Consumer runtime', process.version);
+const args = process.argv.slice(2);
+const registry = args[0] === '--registry';
+if (registry) args.shift();
+if (args.length && (args.length !== 2 || args[0] !== '--host'))
+  throw Error('Expected [--registry] [--host PATH]');
 const root = mkdtempSync(join(tmpdir(), 'fundlix-consumer-'));
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 try {
@@ -27,11 +33,22 @@ try {
   }
   assert.deepEqual(packed.files.map((f) => f.path).sort(), files.sort());
   writeFileSync(join(root, 'package.json'), '{"private":true,"type":"module"}');
-  execFileSync(
-    'npm',
-    ['install', '--offline', '--no-audit', '--no-fund', '--ignore-scripts', './' + packed.filename],
-    { cwd: root }
-  );
+  const install = ['install', '--no-audit', '--no-fund', '--ignore-scripts', '--save-exact'];
+  if (registry) {
+    assert.equal(pkg.private, false, 'candidate still private; public verification disabled');
+    install.push(
+      '--registry=https://registry.npmjs.org/',
+      '--prefer-online',
+      '--cache=' + join(root, 'registry-cache'),
+      pkg.name + '@' + pkg.version
+    );
+  } else install.push('--offline', './' + packed.filename);
+  execFileSync('npm', install, { cwd: root });
+  const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
+  const installed = lock.packages['node_modules/' + pkg.name];
+  assert.equal(installed.version, pkg.version);
+  assert.equal(installed.integrity, packed.integrity);
+  if (registry) assert.equal(new URL(installed.resolved).origin, 'https://registry.npmjs.org');
   const path = join(root, 'node_modules', pkg.name);
   for (const f of files) assert.deepEqual(readFileSync(join(path, f)), readFileSync(f), f);
   const invoke = (...args) =>
@@ -73,7 +90,13 @@ try {
     { cwd: root, stdio: 'inherit' }
   );
   execFileSync(process.execPath, ['consumer.mjs'], { cwd: root });
-  console.log(pkg.name, pkg.version, packed.integrity, 'offline consumer passed');
+  if (args.length) verifyHost(root, resolve(args[1]));
+  console.log(
+    pkg.name,
+    pkg.version,
+    packed.integrity,
+    registry ? 'registry consumer passed' : 'offline consumer passed'
+  );
 } finally {
   rmSync(root, { recursive: true, force: true });
 }
