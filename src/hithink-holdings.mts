@@ -17,7 +17,7 @@ function day(ms: unknown) {
 
 export async function readHiThinkHoldings(options: HoldingsRequest) {
   const { thscode, knownBy, apiKey, fetchImpl, signal, now } = options;
-  const transport = { apiKey, fetchImpl, signal };
+  const transport = { apiKey, fetchImpl, signal, retryRateLimit: options.retryRateLimit };
   const history = options.history === undefined ? undefined : { ...options.history };
   if (
     typeof thscode !== 'string' ||

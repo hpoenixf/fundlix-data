@@ -96,3 +96,9 @@ const historical = await readHiThinkHoldings({
 | 12X（合成无效代码） | 本地拒绝 | — | 不请求 | 不请求 |
 
 .SH 和 .SZ 标注上市市场。场外渠道的 .OF 见[供应商示例](https://github.com/Hithink-Tech-Org/Financial-API/blob/main/docs/api/fund/portfolio-holdings.md)，管理人页面无法证明某个 thscode 已获供应商确认。若只有“沪深300联接”或未指定 QDII 币种，先确认完整代码、渠道、份额和币种。查询联接份额时保留它自己的代码，穿透时再查目标 ETF。遇到境外休市或披露滞后，按估值日精确匹配，缺日留空。
+
+## 最近一个月的场外单位净值
+
+本人核对权限、完整代码、份额和币种后运行 `./node_modules/.bin/fundlix-data hithink-month --live VERIFIED_THSCODE A CNY`。输出包含最近一笔有值的净值及月内记录。按估值日排序，周末或缺失日不顺延。通过 ESM 调用 `readHiThinkNavMonth` 时，可显式传入 `checkSnapshot: true` 多查一次最新快照。快照没有净值日期，和序列不一致时标记 different，无法核实时标记 unverified，均保留原序列。
+
+同花顺单次请求超时 8 秒，每个模块实例最多同时处理两次，超出返回 busy。默认不重试、不缓存；仅当调用方明确开启 `retryRateLimit: true`，秒限额才等待 1 秒后重试一次。可用 signal 取消。日限额、超时或无权限直接停止。[数据权限清单](https://github.com/hpoenixf/fundlix-data/blob/main/PROVIDERS.md) · [同日净值研究步骤](https://github.com/hpoenixf/fundlix-data/blob/main/skills/fund-nav-research/SKILL.md)
