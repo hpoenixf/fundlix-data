@@ -10,6 +10,6 @@ description: Check a confirmed OTC fund share class against a dated unit NAV and
 
 ## Offline rehearsal
 
-In an empty directory with Node and npm, install `npm install --save-exact @fundlix/data@1.2.0`. Run `./node_modules/.bin/fundlix-data --example > sample.json` in a POSIX shell, then `./node_modules/.bin/fundlix-data --input sample.json`. Verify the synthetic SSE 510300 unit NAV on 2028-02-29, CNY per share, share class null, disclosed 2028-03-01, source synthetic:unit-nav. This synthetic ETF sample cannot establish an OTC share class. Change only query.on to 2028-03-02 and require missing.
+In an empty directory with Node and npm, install `npm install --save-exact @fundlix/data@1.3.0`. Run `./node_modules/.bin/fundlix-data --example > sample.json` in a POSIX shell, then `./node_modules/.bin/fundlix-data --input sample.json`. Verify the synthetic SSE 510300 unit NAV on 2028-02-29, CNY per share, share class null, disclosed 2028-03-01, source synthetic:unit-nav. This synthetic ETF sample cannot establish an OTC share class. Change only query.on to 2028-03-02 and require missing.
 
 For a host requesting structured access, use the installed fundlix-data-mcp executable with no flags, query_data on fund-observations.sample and the same two queries. Verify the same source, dates and missing result. Do not enable network access for this exercise. Stop the process and remove its host configuration to revoke access. A shell-only user can keep the CLI without registering MCP.

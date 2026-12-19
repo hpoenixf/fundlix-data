@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 1.3.0
 
 - Accept Node 25.9.0 within major 25 and test it alongside the existing Node 22, 24 and 26 lanes.
 

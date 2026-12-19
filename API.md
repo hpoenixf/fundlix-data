@@ -70,7 +70,7 @@ Missing credentials return forbidden without sending a request. Other failures i
 
 This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.
 
-## Unreleased readers
+## Readers added in 1.3.0
 
 - `readAlpacaClose('IVV', '2025-06-12', { keyId, secret })` reads one raw IEX daily bar. The same symbol allowlist as `readUsClose` applies. The timestamp is the bar start at New York midnight, not the closing auction time. An absent bar stays missing. A request for today or later returns missing with reason `historical-only` locally. The feed does not represent consolidated trading, so it is excluded from `compareUsCloses`.
 - `readHiThinkAdjustedCloses({ thscode, from, through, apiKey })` accepts one verified SH or SZ ETF identifier and up to 31 inclusive calendar days in Shanghai. It returns only reported days, with null for an explicitly missing close. Currency is unknown. The separate result has basis `close-forward-adjusted` and cannot be passed as an unadjusted observation. No Wind request is made.

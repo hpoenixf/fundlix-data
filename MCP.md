@@ -2,7 +2,7 @@
 
 `@fundlix/data` includes an optional stdio MCP server in the same package. It uses newline-delimited JSON-RPC over stdin and stdout, has no MCP SDK runtime dependency, and makes no network requests by default. The library remains usable without starting the server.
 
-Install with `npm install --save-exact @fundlix/data@1.2.0`. From this checkout, run `npm ci --ignore-scripts` and `npm run build`. Configure the client with `node` and the absolute path to `dist/mcp-cli.mjs`. Alternatively, run `npm pack` and install that local tarball in a clean client project. For a local installation, a client configuration may use:
+Install with `npm install --save-exact @fundlix/data@1.3.0`. From this checkout, run `npm ci --ignore-scripts` and `npm run build`. Configure the client with `node` and the absolute path to `dist/mcp-cli.mjs`. Alternatively, run `npm pack` and install that local tarball in a clean client project. For a local installation, a client configuration may use:
 
 ```json
 {

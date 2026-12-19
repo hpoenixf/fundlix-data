@@ -1,6 +1,6 @@
 # Fundlix Data issue verification · 2026-12-19
 
-Base [b837a95](https://github.com/hpoenixf/fundlix-data/commit/b837a95). These checks describe a source candidate. No production credentials, licensed quotes or contact details are required for reproduction.
+Base [b837a95](https://github.com/hpoenixf/fundlix-data/commit/b837a95). These checks describe the 1.3.0 changes. No production credentials, licensed quotes or contact details are required for reproduction.
 
 | Issue | Reproducible evidence | Remaining verification |
 | --- | --- | --- |

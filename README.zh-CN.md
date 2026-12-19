@@ -6,10 +6,12 @@
 
 面向研究的只读数据接口。把数值、指标、来源和日期一并保存：单位净值、累计净值、复权净值和场内收盘价不是一回事。无 Fundlix Runtime、界面、账户、PostgreSQL 或模型依赖。安装后直接运行离线样例，无需申请密钥。
 
+1.3.0 支持 Node 25.9，新增 Alpaca IEX 历史日线、同花顺 ETF 前复权日线和净值快照核对。使用前请查看[行情口径和授权要求](PROVIDERS.md)。
+
 1.2.0 新增 `fundlix-data-mcp` stdio 服务，支持数据发现、描述、离线合成样例和调用方传入的本地观察记录。默认不发起网络请求，也不依赖 MCP SDK 运行时。显式传入 `--public-sofr` 后才会开放纽约联储公开 SOFR 查询。使用方式和工具契约见 [MCP 指南](MCP.md)。
 
 ```sh
-npm install --save-exact @fundlix/data@1.2.0
+npm install --save-exact @fundlix/data@1.3.0
 npx fundlix-data
 ```
 
@@ -50,7 +52,7 @@ npx fundlix-data --input sample.json --compare rows.json --tolerance 0.0001
 
 ## 从源码构建
 
-当前源码支持 Node.js 22.23.2+、24.12.0+、25.9.0+ 和 26.15.1+，各版本范围限于对应主版本。Node 25 兼容性从本次源码改动开始，[官方维护已于 2026-06-01 结束](https://github.com/nodejs/Release/blob/main/schedule.json)。新安装建议选仍在维护的 LTS 版本。
+1.3.0 支持 Node.js 22.23.2+、24.12.0+、25.9.0+ 和 26.15.1+，各版本范围限于对应主版本。Node 25 兼容性从 1.3.0 开始，[官方维护已于 2026-06-01 结束](https://github.com/nodejs/Release/blob/main/schedule.json)。新安装建议选仍在维护的 LTS 版本。
 
 ```sh
 # Node 26.15.1 is the checked reference environment. In this package directory:
@@ -59,7 +61,7 @@ npm run build
 node --test test/*.test.mjs
 npm pack --ignore-scripts
 # In an empty consumer directory:
-npm install --offline --ignore-scripts /path/to/fundlix-data-1.2.0.tgz
+npm install --offline --ignore-scripts /path/to/fundlix-data-1.3.0.tgz
 ./node_modules/.bin/fundlix-data
 ```
 
@@ -153,7 +155,7 @@ const historical = await readHiThinkHoldings({
 
 ## 来源核对记录
 
-以下两表沿用 [Fundlix 原核对记录](https://github.com/hpoenixf/fundlix/blob/724dec34edf807f52b605f97a3e58fddc8bc8abc/packages/fundlix-data/README.md)，日期为当时的披露快照。新版源码的同花顺快照选项、前复权日线和 Alpaca 入口见 [API](API.md)。[授权说明](PROVIDERS.md)列出了不能直接比较的行情。
+以下两表沿用 [Fundlix 原核对记录](https://github.com/hpoenixf/fundlix/blob/724dec34edf807f52b605f97a3e58fddc8bc8abc/packages/fundlix-data/README.md)，日期为当时的披露快照。1.3.0 的同花顺快照选项、前复权日线和 Alpaca 入口见 [API](API.md)。[授权说明](PROVIDERS.md)列出了不能直接比较的行情。
 
 **管理人原表抽查**。易方达标普500指数证券投资基金（LOF）两期报告 §5.4.1 均列出 Apple Inc（AAPL US）。用公允价值除以 §3.1 的 A、C 类期末基金资产净值之和，金额单位为人民币元。
 

@@ -11,7 +11,7 @@
 ```text
 我想查询 2025-01-02 的美国十年期国债收益率，按 2025-01-06 当时可见的数据核对。
 
-请用 @fundlix/data 1.2.0 帮我在当前项目完成这一个只读任务。
+请用 @fundlix/data 1.3.0 帮我在当前项目完成这一个只读任务。
 先检查 Node 版本和现有依赖。若未安装，在新的临时目录安装固定版本，运行离线样例和 --help。
 阅读包内 CONNECT.zh-CN.md，说明需要哪个来源、什么权限、是否有免 Key 方案。
 只检查相关环境变量有没有值。缺少时给我官方申请链接、菜单位置和变量名，
@@ -38,7 +38,7 @@
 ```sh
 node --version
 npm init -y
-npm install --save-exact @fundlix/data@1.2.0
+npm install --save-exact @fundlix/data@1.3.0
 npx fundlix-data
 npx fundlix-data --help
 npx fundlix-data sofr --on 2025-01-02
@@ -109,12 +109,12 @@ unset FRED_API_KEY
 
 This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.
 
-### 源码候选版 · Alpaca Basic 历史日线
+### 1.3.0 · Alpaca Basic 历史日线
 
-先核对[地区和账户权限、行情方案](https://docs.alpaca.markets/us/docs/about-market-data-api)，仅在已有授权的本机注入 `APCA_API_KEY_ID` 和 `APCA_API_SECRET_KEY`。在源码目录构建后执行以下命令。
+先核对[地区和账户权限、行情方案](https://docs.alpaca.markets/us/docs/about-market-data-api)，仅在已有授权的本机注入 `APCA_API_KEY_ID` 和 `APCA_API_SECRET_KEY`。安装 1.3.0 后执行以下命令。
 
 ```sh
-node dist/cli.mjs us-close --live alpaca IVV 2025-06-12
+./node_modules/.bin/fundlix-data us-close --live alpaca IVV 2025-06-12
 ```
 
-输出是 IEX 单市场的美元未复权日收盘价，时间戳表示纽约当日的日线起点。缺密钥或 HTTP 403 返回 forbidden，429 返回 rate-limited，未结束的日期返回 historical-only，缺日不借用前一天。不要混用分红或拆股调整后的价格。移除两个变量即可禁用。离线可运行 `node dist/cli.mjs` 看合成基金样例。授权边界与 [Yahoo Finance 暂不自动接入的依据](PROVIDERS.md)见来源说明。
+输出是 IEX 单市场的美元未复权日收盘价，时间戳表示纽约当日的日线起点。缺密钥或 HTTP 403 返回 forbidden，429 返回 rate-limited，未结束的日期返回 historical-only，缺日不借用前一天。不要混用分红或拆股调整后的价格。移除两个变量即可禁用。离线可运行 `./node_modules/.bin/fundlix-data` 看合成基金样例。授权边界与 [Yahoo Finance 暂不自动接入的依据](PROVIDERS.md)见来源说明。

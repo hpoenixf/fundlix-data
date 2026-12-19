@@ -11,7 +11,7 @@ Replace the first line with your question. Keep secrets out of the conversation.
 ```text
 Check the US ten-year Treasury yield for 2025-01-02 using the data vintage available on 2025-01-06.
 
-Help me run this one read-only task with @fundlix/data 1.2.0.
+Help me run this one read-only task with @fundlix/data 1.3.0.
 Check Node and the installed version. If absent, install that exact version in a fresh temporary directory.
 Run the offline sample and --help. Read CONNECT.md in the installed package.
 Identify the source, required rights and any keyless option. Check only whether the required variables are set.
@@ -40,7 +40,7 @@ Use Node.js 24.24.0 in an empty directory. Skip initialization in an existing pr
 ```sh
 node --version
 npm init -y
-npm install --save-exact @fundlix/data@1.2.0
+npm install --save-exact @fundlix/data@1.3.0
 npx fundlix-data
 npx fundlix-data --help
 npx fundlix-data sofr --on 2025-01-02
@@ -111,6 +111,6 @@ For HiThink use `./node_modules/.bin/fundlix-data hithink-month --live VERIFIED_
 
 This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.
 
-### Source candidate · Alpaca Basic history
+### 1.3.0 · Alpaca Basic history
 
-Check [plan coverage](https://docs.alpaca.markets/us/docs/about-market-data-api) and eligibility in your region. Have the authorized host inject APCA_API_KEY_ID and APCA_API_SECRET_KEY. After building this checkout, run `node dist/cli.mjs us-close --live alpaca IVV 2025-06-12`. This is an unadjusted USD IEX bar. Its timestamp marks the start of the New York trading date. Never mix it with split- or dividend-adjusted data. Missing credentials or 403 return forbidden, 429 returns rate-limited and incomplete dates return historical-only. Remove both variables to disable access. For an offline synthetic fund example run `node dist/cli.mjs`. See [access decisions including Yahoo Finance](PROVIDERS.md).
+Check [plan coverage](https://docs.alpaca.markets/us/docs/about-market-data-api) and eligibility in your region. Have the authorized host inject APCA_API_KEY_ID and APCA_API_SECRET_KEY. After installing 1.3.0, run `./node_modules/.bin/fundlix-data us-close --live alpaca IVV 2025-06-12`. This is an unadjusted USD IEX bar. Its timestamp marks the start of the New York trading date. Never mix it with split- or dividend-adjusted data. Missing credentials or 403 return forbidden, 429 returns rate-limited and incomplete dates return historical-only. Remove both variables to disable access. For an offline synthetic fund example run `./node_modules/.bin/fundlix-data`. See [access decisions including Yahoo Finance](PROVIDERS.md).
