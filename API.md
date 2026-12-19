@@ -51,3 +51,21 @@ Use `error instanceof FundDataError` and its typed `code`. The message keeps the
 | `FUND_DATA_INVALID_DATE`, `FUND_DATA_INVALID_NAV_REQUEST`, `FUND_DATA_INVALID_HOLDINGS_REQUEST` | Check the adapter's identifiers and date format before retrying. |
 
 The existing SEC reader keeps `SecEdgarError`. Provider-specific failures such as a quota, missing entitlement or unavailable service remain distinct result statuses where applicable. See the [provider policy](https://github.com/hpoenixf/fundlix-data/blob/main/PROVIDERS.md).
+
+## US reference data and unadjusted closes (1.1)
+
+The following functions return promises. Pass dates as YYYY-MM-DD and CPI months as YYYY-MM. An available value is a decimal string. The result separates the requested date, observation date and UTC retrieval time. Missing or rejected values are null. No reader substitutes the nearest session, a projected rate, or a different provider.
+
+| Root export | Meaning and limits |
+| --- | --- |
+| `readFredDgs10(on, {apiKey, vintage?})` | [DGS10](https://fred.stlouisfed.org/series/DGS10), daily US ten-year constant maturity yield in percent, sourced from the Board of Governors via FRED. Pin an optional real-time date on or after the observation day to check the version available then. An omitted vintage requests today's version and may include revisions. A dot or empty series is missing. A vintage is not a release timestamp. |
+| `readSofr(on)` | [New York Fed SOFR](https://www.newyorkfed.org/markets/reference-rates/sofr), overnight rate in percent by effective date. Publication may occur later. |
+| `readCpiU(month)` | [BLS CUUR0000SA0](https://data.bls.gov/timeseries/CUUR0000SA0), all urban consumers, US city average, all items, unadjusted index (1982–84 = 100). Selects year and month from the public v1 rolling window. Returns requestedMonth and observedMonth. Missing can mean outside that window. No annual average or percentage change is substituted. |
+| `readUsClose(provider, symbol, on, {apiKey})` | Choose `alphavantage` or `twelvedata`. Symbols are IBM, SPY, IVV, VOO and QQQ. These US listings are denominated in USD. Alpha Vantage compact daily returns up to the most recent 100 sessions, so a missing date may be outside the window. Twelve Data uses adjust=none and the next midnight as exclusive end. It must confirm USD, venue, interval, symbol, time zone and date. Alpha Vantage confirms the symbol and time zone. Its currency and venue rely on the supported listing. |
+| `compareUsCloses(symbol, on, {alphaVantageKey, twelveDataKey, tolerance?})` | Requires both credentials before making either request. Two concurrent reads. The absolute USD difference is computed in decimal, with up to 12 fractional places. The default tolerance is "0". Outputs match, conflict or incomplete, and exits 0 in the CLI only for match. Retains both results when dispatched. A quote agreement does not establish independent upstream feeds. |
+
+All readers accept optional `signal` and a trusted `fetchImpl` in their options. Each read makes at most one GET to a fixed origin, rejects redirects, disables cache, limits decoded bytes to 128 KiB and sets a 20-second abort signal. The transport must honor cancellation. Keep request URLs and authorization headers out of logs, instrumentation, model context and returned source links. FRED and Alpha Vantage use secret query parameters on the provider request. Twelve Data uses an authorization header.
+
+Missing credentials return forbidden without sending a request. Other failures include missing, invalid-response, rate-limited, unavailable, timeout and cancelled. A provider may report access or quota failures as general HTTP errors. A missing value does not certify a market holiday. These historical series have no freshness guarantee. Check the requested period, vintage and source before use. No shared cache, automatic fallback, retries, model transmission or trading actions.
+
+This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.

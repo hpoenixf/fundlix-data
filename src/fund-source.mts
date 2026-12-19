@@ -1,10 +1,10 @@
+import { compareDecimals, validateTolerance } from './decimal.mts';
 import { FundDataError } from './errors.mts';
 import {
   fundQuery,
   selectFundObservation,
   type FundQuery,
-  type FundObservationResult,
-  decimalPattern
+  type FundObservationResult
 } from './fund-observation.mts';
 
 type Rows = readonly unknown[];
@@ -49,24 +49,12 @@ export async function readFund(
   }
 }
 
-// Match the observation contract's twelve decimal places without floating-point rounding.
-function scaled(value: string) {
-  const [whole, fraction = ''] = value.split('.');
-  return BigInt(whole + fraction.padEnd(12, '0'));
-}
-
-function decimal(value: bigint) {
-  const digits = value.toString().padStart(13, '0');
-  return (digits.slice(0, -12) + '.' + digits.slice(-12)).replace(/\.?0+$/, '');
-}
-
 export function compareFundObservations(raw: unknown, first: Rows, second: Rows, tolerance = '0') {
   const query = fundQuery(raw);
   // A holding comparison also needs a security identifier, absent from this query schema.
   if (query.metric === 'holding-weight')
     throw new FundDataError('FUND_DATA_UNSUPPORTED_COMPARISON');
-  if (typeof tolerance !== 'string' || !decimalPattern.test(tolerance))
-    throw new FundDataError('FUND_DATA_INVALID_TOLERANCE');
+  validateTolerance(tolerance);
   const left = selectFundObservation(query, first);
   const right = selectFundObservation(query, second);
   const a = left.observation;
@@ -91,13 +79,7 @@ export function compareFundObservations(raw: unknown, first: Rows, second: Rows,
     a.source.reference === b.source.reference
   )
     return { ...result, status: 'incomparable', difference: null } as const;
-  const delta = scaled(a.value) - scaled(b.value);
-  const difference = delta < 0n ? -delta : delta;
-  return {
-    ...result,
-    status: difference <= scaled(tolerance) ? 'match' : 'conflict',
-    difference: decimal(difference)
-  } as const;
+  return { ...result, ...compareDecimals(a.value, b.value, tolerance) } as const;
 }
 
 export type FundComparison = ReturnType<typeof compareFundObservations>;

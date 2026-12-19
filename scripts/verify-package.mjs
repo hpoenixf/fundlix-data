@@ -31,6 +31,9 @@ try {
     'LICENSE',
     'README.md',
     'README.zh-CN.md',
+    'CONNECT.md',
+    'CONNECT.zh-CN.md',
+    'PROVIDERS.md',
     'API.md',
     'CHANGELOG.md',
     'examples/fund-observations.v1.json'
@@ -103,6 +106,23 @@ try {
   const denied = invoke('hithink-nav', '--live', '999999.SYN', 'A', '2026-01-01', 'CNY');
   assert.equal(denied.status, 1);
   assert.equal(JSON.parse(denied.stdout).status, 'forbidden');
+  for (const [command, status] of [
+    [['fred-dgs10', '--live', '2025-01-02', '--vintage', '2025-01-06'], 'forbidden'],
+    [['us-close', '--live', 'twelvedata', 'IBM', '2025-01-02'], 'forbidden'],
+    [['compare-us-closes', '--live', 'SPY', '2025-01-02', '--tolerance', '0.01'], 'incomplete']
+  ]) {
+    const r = invoke(...command);
+    assert.equal(r.status, 1);
+    assert.equal(JSON.parse(r.stdout).status, status);
+  }
+  for (const cmd of [
+    ['sofr', '--on', '2025-02-29'],
+    ['cpi-u', '--month', '2025-13']
+  ]) {
+    const r = invoke(...cmd);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /FUND_DATA_INVALID_DATE/);
+  }
   const history = invoke('--input', fixtureFile, '--source', sourceFile, '--from', '2028-02-28');
   assert.equal(history.status, 0, history.stderr);
   const { days, latestAvailable } = JSON.parse(history.stdout);

@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+import { readCpiU } from './us-cpi.mts';
+import { readSofr, readFredDgs10 } from './us-rates.mts';
+import { readUsClose, compareUsCloses, type UsSymbol } from './us-close.mts';
 import { selectFundHistory } from './fund-observation.mts';
 import { checkEuroReferenceRate } from './eur-usd.mts';
 import { readBankOfCanadaUsdCad } from './boc-fx.mts';
@@ -30,10 +33,55 @@ const args = process.argv.slice(2);
 try {
   if (args.length === 1 && args[0] === '--help')
     console.log(
-      'Usage: fundlix-data [--input FILE|-] (local)\n       fundlix-data --example (print editable JSON)\n       fundlix-data hithink-holdings --live VERIFIED_THSCODE [stock|bond REPORT_TYPE END_DATE] [--known-by DATE]\n       fundlix-data --input FILE [--source ROWS.json|-] [--from YYYY-MM-DD]\n       fundlix-data --input FILE --compare ROWS.json|- [--tolerance DECIMAL]\n       fundlix-data hithink-month --live VERIFIED_THSCODE SHARE_CLASS CURRENCY\n       fundlix-data hithink-nav --live VERIFIED_THSCODE SHARE_CLASS DATE CURRENCY (requires authorized Key)\n       fundlix-data sec-edgar --issuer AAPL --period-end YYYY-MM-DD (SEC contact, no Key)\n       fundlix-data boc-usd-cad --on YYYY-MM-DD (public, no Key)\n       fundlix-data check-eur-usd --on YYYY-MM-DD (ECB and Bundesbank)'
+      'Usage: fundlix-data [--input FILE|-] (local)\n       fundlix-data --example (print editable JSON)\n       fundlix-data fred-dgs10 --live DATE [--vintage DATE]\n       fundlix-data cpi-u --month YYYY-MM\n       fundlix-data sofr --on DATE\n       fundlix-data us-close --live alphavantage|twelvedata SYMBOL DATE\n       fundlix-data compare-us-closes --live SYMBOL DATE [--tolerance DECIMAL]\n       fundlix-data hithink-holdings --live VERIFIED_THSCODE [stock|bond REPORT_TYPE END_DATE] [--known-by DATE]\n       fundlix-data --input FILE [--source ROWS.json|-] [--from YYYY-MM-DD]\n       fundlix-data --input FILE --compare ROWS.json|- [--tolerance DECIMAL]\n       fundlix-data hithink-month --live VERIFIED_THSCODE SHARE_CLASS CURRENCY\n       fundlix-data hithink-nav --live VERIFIED_THSCODE SHARE_CLASS DATE CURRENCY (requires authorized Key)\n       fundlix-data sec-edgar --issuer AAPL --period-end YYYY-MM-DD (SEC contact, no Key)\n       fundlix-data boc-usd-cad --on YYYY-MM-DD (public, no Key)\n       fundlix-data check-eur-usd --on YYYY-MM-DD (ECB and Bundesbank)'
     );
   else if (args.length === 1 && args[0] === '--example') {
     console.log(JSON.stringify(localJson(sample), null, 2));
+  } else if (
+    args[0] === 'fred-dgs10' &&
+    args[1] === '--live' &&
+    (args.length === 3 || (args.length === 5 && args[3] === '--vintage'))
+  ) {
+    const result = await readFredDgs10(args[2], {
+      apiKey: process.env.FRED_API_KEY,
+      vintage: args[4]
+    });
+    console.log(JSON.stringify(result, null, 2));
+    if (result.status !== 'available') process.exitCode = 1;
+  } else if (args[0] === 'cpi-u' && args[1] === '--month' && args.length === 3) {
+    const result = await readCpiU(args[2]);
+    console.log(JSON.stringify(result, null, 2));
+    if (result.status !== 'available') process.exitCode = 1;
+  } else if (args[0] === 'sofr' && args[1] === '--on' && args.length === 3) {
+    const result = await readSofr(args[2]);
+    console.log(JSON.stringify(result, null, 2));
+    if (result.status !== 'available') process.exitCode = 1;
+  } else if (
+    args[0] === 'us-close' &&
+    args[1] === '--live' &&
+    args.length === 5 &&
+    (args[2] === 'alphavantage' || args[2] === 'twelvedata')
+  ) {
+    const result = await readUsClose(args[2], args[3] as UsSymbol, args[4], {
+      apiKey:
+        args[2] === 'alphavantage'
+          ? process.env.ALPHA_VANTAGE_API_KEY
+          : process.env.TWELVE_DATA_API_KEY
+    });
+    console.log(JSON.stringify(result, null, 2));
+    if (result.status !== 'available') process.exitCode = 1;
+  } else if (
+    args[0] === 'compare-us-closes' &&
+    args[1] === '--live' &&
+    (args.length === 4 || (args.length === 6 && args[4] === '--tolerance'))
+  ) {
+    const result = await compareUsCloses(args[2] as UsSymbol, args[3], {
+      alphaVantageKey: process.env.ALPHA_VANTAGE_API_KEY,
+      tolerance: args[5],
+      twelveDataKey: process.env.TWELVE_DATA_API_KEY
+    });
+    console.log(JSON.stringify(result, null, 2));
+    if (result.status !== 'match') process.exitCode = 1;
   } else if (args[0] === 'hithink-holdings' && args[1] === '--live') {
     const [, , thscode, ...rest] = args;
     let knownBy: string | undefined;

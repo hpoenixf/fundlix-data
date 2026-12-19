@@ -1,0 +1,110 @@
+# 从第一条数据到配置自己的 API Key
+
+[English](CONNECT.md) · [中文首页](README.zh-CN.md) · [接口说明](API.md)
+
+先选一个你要回答的问题。查隔夜利率、美国 CPI 或汇率可以跳过注册。查 SPY 收盘价只需一家行情源。只有核对两个报价才需要两枚 Key。
+
+## 复制给 Codex 或 Claude Code
+
+把第一行换成自己的问题即可。不要在对话里附上 Key。
+
+```text
+我想查询 2025-01-02 的美国十年期国债收益率，按 2025-01-06 当时可见的数据核对。
+
+请用 @fundlix/data 1.1.0 帮我在当前项目完成这一个只读任务。
+先检查 Node 版本和现有依赖。若未安装，在新的临时目录安装固定版本，运行离线样例和 --help。
+阅读包内 CONNECT.zh-CN.md，说明需要哪个来源、什么权限、是否有免 Key 方案。
+只检查相关环境变量有没有值。缺少时给我官方申请链接、菜单位置和变量名，
+让我自己登录、确认条款并在可信终端或密钥管理器设置。不要读取或展示密钥，
+不要让我把 Key 发到聊天，不要打印完整请求地址、环境、授权头或原始响应。
+不要开通付费、交易权限，不要把授权数据发给模型或第三方。
+如果你的进程拿不到我刚配置的变量，给出一条让我在同一终端运行的命令。
+授权后只执行目标查询一次。区分安装成功、凭据存在、真实取数和数据是否符合问题。
+仅报告允许分享的状态、来源链接、观测日、版本、单位和抓取时间。缺值不补零、不换日期。
+```
+
+**换成双源核对时**，可将第一行替换为以下要求。
+
+```text
+核对 SPY 在最近一个已收盘的纽约交易日的未复权美元收盘价。
+先确定交易日，再用 Alpha Vantage 和 Twelve Data 各查一次。
+默认零容差，保留原始差额。一边缺失就报告 incomplete，不用其他交易日代替。
+```
+
+## 1. 不注册，先验证安装
+
+推荐 Node.js 24.24.0。在空目录运行以下命令。已有项目可跳过初始化。
+
+```sh
+node --version
+npm init -y
+npm install --save-exact @fundlix/data@1.1.0
+npx fundlix-data
+npx fundlix-data --help
+npx fundlix-data sofr --on 2025-01-02
+```
+
+默认样例里应出现 `synthetic`，只证明本地程序能运行。最后一条命令访问纽约联储，检查 `status` 为 `available`、`series` 为 `SOFR`、`observedOn` 为请求日。想查美国 CPI-U 月度指数，可运行 `npx fundlix-data cpi-u --month 2025-01`。该接口只提供滚动窗口。汇率可用 `npx fundlix-data boc-usd-cad --on 2025-01-02`。
+
+## 2. 按任务找 Key
+
+| 任务 | 官方入口及操作 | 交给程序的变量 |
+|---|---|---|
+| 美国十年期国债收益率 | [FRED API Keys](https://fredaccount.stlouisfed.org/apikeys) → 登录，可选 Google → 先查看应用说明。没有本应用的 Key 就选 **Request API Key**，如实填写用途并阅读[条款](https://fred.stlouisfed.org/docs/api/terms_of_use.html)。回到列表，按应用说明找到新行。每个应用单独申请。 | `FRED_API_KEY` |
+| 美股或 ETF 近期日线 | [Alpha Vantage 免费申请](https://www.alphavantage.co/support/#api-key) → 选择真实身份，填写项目或机构及邮箱 → **Get Free API Key**。在成功提示中保存 Key 后再关页。已申请过但找不到时联系官方支持。 | `ALPHA_VANTAGE_API_KEY` |
+| 美股或 ETF 指定日收盘价 | [Twelve Data 注册](https://twelvedata.com/register)，可选 Google → [账户的 API keys](https://twelvedata.com/account/api-keys) → 找到 **Secret key** → **Reveal**，保存后点 **Hide key**。先核对当前套餐的市场覆盖和额度。 | `TWELVE_DATA_API_KEY` |
+| 国内场外基金净值或已披露持仓 | [同花顺金融数据 API](https://fuyao.aicubes.cn/admin/) → 同花顺账号登录。扫码方式用同花顺 APP。先看「已创建 API Key」，需要新建时点「创建 API Key」，输入如 fundlix-personal 的别名并签发。问财凭据不可直接替代。 | `HITHINK_FINANCE_API_KEY` |
+| Wind 场内基金收盘价 | [Wind AI 金融市场](https://aifinmarket.wind.com.cn/#/user/overview) → 登录后返回用户概览查看 API Key，核对基金 MCP 授权。使用 [Fundlix 主仓库的 Wind 命令](https://github.com/hpoenixf/fundlix/blob/main/docs/wind-fund-mcp.zh-CN.md)。独立包没有 Wind 子命令。 | `WIND_API_KEY`，仅主仓库使用 |
+
+FRED 个人用途示例，仅在符合实际用途时使用。
+
+> Personal research with Fundlix. I will check historical US Treasury yields, retain observation dates and cite the source. No public redistribution.
+
+[SEC EDGAR](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) 无需 Key，但会收到你提供的联系信息。确认后将应用名称和真实联系邮箱用空格分开，设置为 `FUNDLIX_SEC_USER_AGENT`，再运行 `npx fundlix-data sec-edgar --issuer AAPL --period-end 2025-09-27`。
+
+## 3. 让命令读到 Key
+
+本地临时试用可在 macOS 或 Linux 的 Bash、Zsh 里逐段运行。第一段等待你粘贴 FRED Key 并回车，输入不回显。不要把密钥直接写进命令。关闭终端前用最后一行清除变量。
+
+```sh
+set +x
+printf 'FRED API Key > '
+IFS= read -rs FRED_API_KEY
+printf '\n'
+export FRED_API_KEY
+```
+
+```sh
+node -e "console.log(process.env.FRED_API_KEY?.trim() ? 'configured' : 'missing')"
+./node_modules/.bin/fundlix-data fred-dgs10 --live 2025-01-02 --vintage 2025-01-06
+unset FRED_API_KEY
+```
+
+其他来源按表替换变量名和查询命令。双源核对前在同一终端分别设置两个行情变量。不要把设置密钥的命令放在开启追踪的脚本里。CLI 读取当前进程环境，不自动读取 .env。已运行的编辑器、Agent 和远端进程不会自动继承另一个终端的新变量。
+
+服务端可用 OpenBao 或已有的密钥管理器。由管理员将各家 Key 分开存放，运行任务的身份只读所需路径，宿主在执行机上按表注入对应子进程。CLI 不自行登录 OpenBao。不要将管理员 Token 传给数据包。FRED 和 Alpha Vantage 的官方请求会在查询参数中携带 Key，请关闭请求 URL 日志。Twelve Data 使用授权头。若发生泄漏，请到签发平台撤销并更换。
+
+## 4. 确认结果对得上
+
+以下行情示例先将日期换成最近 100 个交易日内的已收盘日期。只运行你需要的一条。双源命令本身就会各请求一次。
+
+```sh
+./node_modules/.bin/fundlix-data us-close --live alphavantage SPY 2026-12-15
+./node_modules/.bin/fundlix-data us-close --live twelvedata SPY 2026-12-15
+./node_modules/.bin/fundlix-data compare-us-closes --live SPY 2026-12-15
+```
+
+同花顺示例为 `./node_modules/.bin/fundlix-data hithink-month --live VERIFIED_THSCODE A CNY`。先向基金管理人核对完整代码、市场后缀、份额和币种，再替换占位符。场内价格不能代替场外单位净值。
+
+| 看到什么 | 下一步 |
+|---|---|
+| `available` | 核对标的、日期、单位和来源。FRED 的 vintage 是数据版本，SOFR 按生效日，CPI-U 是指数。 |
+| `forbidden` | 在实际运行终端检查变量是否非空，再核对账户及接口权限。缺 Key 也会触发此状态。 |
+| `missing` 或 `incomplete` | 检查交易日、历史窗口和双源各边状态。未请求时检查两个 Key 是否都存在。 |
+| `conflict` | 两边都返回了价格。核对口径与精度，查看 difference。仅在业务事先允许时使用绝对美元容差。 |
+| `rate-limited`、`daily-limited` | 等供应商额度恢复，避免重复请求。 |
+| `timeout`、`unavailable`、`invalid-response` | 检查执行机网络、供应商状态和返回契约。仅分享已脱敏的状态码。 |
+
+[接口与字段](API.md) · [来源使用边界](PROVIDERS.md)
+
+This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.

@@ -2,12 +2,30 @@
 
 [English](README.md) · [变更记录](CHANGELOG.md)
 
+[新手接入指南 · 去哪里找 Key · 复制给 Codex 的 Prompt](CONNECT.zh-CN.md)
+
 面向研究的只读数据接口。把数值、指标、来源和日期一并保存：单位净值、累计净值、复权净值和场内收盘价不是一回事。无 Fundlix Runtime、界面、账户、PostgreSQL 或模型依赖。安装后直接运行离线样例，无需申请密钥。
 
 ```sh
-npm install --save-exact @fundlix/data@1.0.0
+npm install --save-exact @fundlix/data@1.1.0
 npx fundlix-data
 ```
+
+## 查美国利率、CPI 和美股收盘价（1.1）
+
+安装后直接运行。SOFR 和 CPI-U 免 Key。其余命令由宿主按需注入 `FRED_API_KEY`、`TWELVE_DATA_API_KEY`，双源核对还需要 `ALPHA_VANTAGE_API_KEY`。请将行情示例日期换成最近 100 个交易日内已经收盘的一天。
+
+```sh
+npx fundlix-data sofr --on 2025-01-02
+npx fundlix-data cpi-u --month 2025-01
+npx fundlix-data fred-dgs10 --live 2025-01-02 --vintage 2025-01-06
+npx fundlix-data us-close --live twelvedata SPY 2026-12-15
+npx fundlix-data compare-us-closes --live SPY 2026-12-15
+```
+
+SOFR 按生效日查询。CPI-U 返回未季调月度指数。FRED 的 `--vintage` 指定当时可查的数据版本。行情支持 IBM、SPY、IVV、VOO、QQQ，按纽约交易日核对未复权美元收盘价。默认差额必须为零。如果业务允许一美分绝对误差，可显式追加 `--tolerance 0.01`，结果仍保留精确差额。缺值或冲突退出码为 1，不用相邻日补齐。详见[接口与授权说明](API.md)。
+
+This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.
 
 ## 换成自己的数据
 
@@ -37,7 +55,7 @@ npm run build
 node --test test/*.test.mjs
 npm pack --ignore-scripts
 # In an empty consumer directory:
-npm install --offline --ignore-scripts /path/to/fundlix-data-1.0.0.tgz
+npm install --offline --ignore-scripts /path/to/fundlix-data-1.1.0.tgz
 ./node_modules/.bin/fundlix-data
 ```
 
