@@ -36,3 +36,4 @@ export { readFredDgs10, readSofr } from './us-rates.mts';
 export { readAlpacaClose, readUsClose, compareUsCloses, type CloseProvider, type UsSymbol } from './us-close.mts';
 export type { ReferenceOptions, KeyOptions, ReferenceFailure } from './reference-http.mts';
 export { readCpiU } from './us-cpi.mts';
+export { readHiThinkAdjustedCloses } from './hithink-market.mts';

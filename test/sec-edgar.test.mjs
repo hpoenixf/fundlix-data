@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSecEdgarReader, SecEdgarError } from '../src/index.mts';
@@ -18,10 +19,7 @@ const inputUrls = [
 ];
 
 const refuse = (promise, code) => assert.rejects(promise, { name: 'Error', message: code });
-function setup(
-  responses = [submissions(), companyfacts()],
-  userAgent = ua
-) {
+function setup(responses = [submissions(), companyfacts()], userAgent = ua) {
   const requests = [],
     waits = [];
   let stamp = Date.parse('2026-12-18T00:00:00Z');
@@ -161,4 +159,30 @@ test('official denial, missing or invalid response stops without fallback or sec
     });
     assert.deepEqual(f.requests, [inputUrls[0]]);
   }
+});
+
+test('dated USD sales retain the original filing and both sources', async () => {
+  const context = setup();
+  const result = await context.reader.annualRevenue(period);
+  assert.equal(result.metric.value, factRecord.val);
+  assert.equal(result.metric.currency, 'USD');
+  assert.equal(result.metric.unit, 'USD');
+  assert.equal(result.metric.line, 'Net sales (total revenue)');
+  assert.equal(result.metric.start, factRecord.start);
+  assert.equal(result.metric.end, factRecord.end);
+  assert.equal(result.metric.durationDays, 364);
+  assert.equal(result.filing.form, '10-K');
+  assert.equal(result.filing.filed, factRecord.filed);
+  assert.equal(
+    result.filing.url,
+    'https://www.sec.gov/Archives/edgar/data/320193/000032019325000101/aapl-20250927.htm'
+  );
+  assert.notEqual(result.latestOriginalAnnualFiling.accession, result.filing.accession);
+  assert.deepEqual(context.requests, inputUrls);
+  assert.deepEqual(context.waits, [1000]);
+  assert.equal(
+    result.evidence.companyfacts.sha256,
+    createHash('sha256').update(JSON.stringify(companyfacts())).digest('hex')
+  );
+  assert.equal(result.evidence.companyfacts.retrievedAt, '2026-12-18T00:00:01.000Z');
 });

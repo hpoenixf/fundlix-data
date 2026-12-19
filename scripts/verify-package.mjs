@@ -148,6 +148,8 @@ try {
   assert.equal(JSON.parse(denied.stdout).status, 'forbidden');
   for (const [command, status] of [
     [['fred-dgs10', '--live', '2025-01-02', '--vintage', '2025-01-06'], 'forbidden'],
+    [['us-close', '--live', 'alpaca', 'IVV', '2025-06-12'], 'forbidden'],
+    [['hithink-month', '--live', '999999.SYN', 'A', 'CNY', '--check-snapshot'], 'forbidden'],
     [['us-close', '--live', 'twelvedata', 'IBM', '2025-01-02'], 'forbidden'],
     [['compare-us-closes', '--live', 'SPY', '2025-01-02', '--tolerance', '0.01'], 'incomplete']
   ]) {

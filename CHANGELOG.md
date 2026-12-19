@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- Read raw historical IEX bars with explicit Alpaca credentials and keep forward-adjusted HiThink prices separate from unadjusted closes.
+- Restrict HiThink paths, check returned identifiers, stop on unknown quotas and offer an optional NAV snapshot check in the CLI.
+- Verify SEC annual filing selection, CLI and MCP parity, and report-period boundaries offline.
+
 ## 1.2.0
 
 - Add an optional zero-runtime-dependency stdio MCP server with paged discovery, dataset descriptions, an offline synthetic sample and queries over caller-supplied local observations.

@@ -38,7 +38,7 @@ try {
     startMcpServer({ publicSofr: options.includes('--public-sofr') });
   } else if (args.length === 1 && args[0] === '--help')
     console.log(
-      'Usage: fundlix-data [--input FILE|-] (local)\n       fundlix-data --example (print editable JSON)\n       fundlix-data fred-dgs10 --live DATE [--vintage DATE]\n       fundlix-data cpi-u --month YYYY-MM\n       fundlix-data sofr --on DATE\n       fundlix-data us-close --live alphavantage|twelvedata|alpaca SYMBOL DATE\n       fundlix-data compare-us-closes --live SYMBOL DATE [--tolerance DECIMAL]\n       fundlix-data hithink-holdings --live VERIFIED_THSCODE [stock|bond REPORT_TYPE END_DATE] [--known-by DATE]\n       fundlix-data --input FILE [--source ROWS.json|-] [--from YYYY-MM-DD]\n       fundlix-data --input FILE --compare ROWS.json|- [--tolerance DECIMAL]\n       fundlix-data hithink-month --live VERIFIED_THSCODE SHARE_CLASS CURRENCY\n       fundlix-data hithink-nav --live VERIFIED_THSCODE SHARE_CLASS DATE CURRENCY (requires authorized Key)\n       fundlix-data sec-edgar --issuer AAPL --period-end YYYY-MM-DD (SEC contact, no Key)\n       fundlix-data boc-usd-cad --on YYYY-MM-DD (public, no Key)\n       fundlix-data check-eur-usd --on YYYY-MM-DD (ECB and Bundesbank)'
+      'Usage: fundlix-data [--input FILE|-] (local)\n       fundlix-data --example (print editable JSON)\n       fundlix-data fred-dgs10 --live DATE [--vintage DATE]\n       fundlix-data cpi-u --month YYYY-MM\n       fundlix-data sofr --on DATE\n       fundlix-data us-close --live alphavantage|twelvedata|alpaca SYMBOL DATE\n       fundlix-data compare-us-closes --live SYMBOL DATE [--tolerance DECIMAL]\n       fundlix-data hithink-holdings --live VERIFIED_THSCODE [stock|bond REPORT_TYPE END_DATE] [--known-by DATE]\n       fundlix-data --input FILE [--source ROWS.json|-] [--from YYYY-MM-DD]\n       fundlix-data --input FILE --compare ROWS.json|- [--tolerance DECIMAL]\n       fundlix-data hithink-month --live VERIFIED_THSCODE SHARE_CLASS CURRENCY [--check-snapshot]\n       fundlix-data hithink-nav --live VERIFIED_THSCODE SHARE_CLASS DATE CURRENCY (requires authorized Key)\n       fundlix-data sec-edgar --issuer AAPL --period-end YYYY-MM-DD (SEC contact, no Key)\n       fundlix-data boc-usd-cad --on YYYY-MM-DD (public, no Key)\n       fundlix-data check-eur-usd --on YYYY-MM-DD (ECB and Bundesbank)'
     );
   else if (args.length === 1 && args[0] === '--example') {
     console.log(JSON.stringify(localJson(sample), null, 2));
@@ -62,7 +62,10 @@ try {
     console.log(JSON.stringify(result, null, 2));
     if (result.status !== 'available') process.exitCode = 1;
   } else if (
-    args.length === 5 && args[0] === 'us-close' && args[1] === '--live' && args[2] === 'alpaca'
+    args.length === 5 &&
+    args[0] === 'us-close' &&
+    args[1] === '--live' &&
+    args[2] === 'alpaca'
   ) {
     const result = await readAlpacaClose(args[3] as UsSymbol, args[4], {
       keyId: process.env.APCA_API_KEY_ID,
@@ -134,9 +137,14 @@ try {
     console.log(
       JSON.stringify(await reader.annualRevenue({ issuer: args[2], periodEnd: args[4] }), null, 2)
     );
-  } else if (args.length === 5 && args[0] === 'hithink-month' && args[1] === '--live') {
+  } else if (
+    args[0] === 'hithink-month' &&
+    args[1] === '--live' &&
+    (args.length === 5 || (args.length === 6 && args[5] === '--check-snapshot'))
+  ) {
     const [thscode, shareClass, currency] = args.slice(2);
     const result = await readHiThinkNavMonth({
+      checkSnapshot: args.length === 6,
       fund: { market: 'CN-OTC', code: thscode.slice(0, 6), shareClass },
       thscode,
       currency,

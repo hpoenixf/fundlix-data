@@ -69,3 +69,9 @@ All readers accept optional `signal` and a trusted `fetchImpl` in their options.
 Missing credentials return forbidden without sending a request. Other failures include missing, invalid-response, rate-limited, unavailable, timeout and cancelled. A provider may report access or quota failures as general HTTP errors. A missing value does not certify a market holiday. These historical series have no freshness guarantee. Check the requested period, vintage and source before use. No shared cache, automatic fallback, retries, model transmission or trading actions.
 
 This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.
+
+## Unreleased readers
+
+- `readAlpacaClose('IVV', '2025-06-12', { keyId, secret })` reads one raw IEX daily bar. The same symbol allowlist as `readUsClose` applies. The timestamp is the bar start at New York midnight, not the closing auction time. An absent bar stays missing. A request for today or later returns missing with reason `historical-only` locally. The feed does not represent consolidated trading, so it is excluded from `compareUsCloses`.
+- `readHiThinkAdjustedCloses({ thscode, from, through, apiKey })` accepts one verified SH or SZ ETF identifier and up to 31 inclusive calendar days in Shanghai. It returns only reported days, with null for an explicitly missing close. Currency is unknown. The separate result has basis `close-forward-adjusted` and cannot be passed as an unadjusted observation. No Wind request is made.
+- Append `--check-snapshot` to `hithink-month --live VERIFIED_THSCODE A CNY` to request one extra snapshot when a dated value exists. Only the monthly series supplies valuation dates. A different or unverified snapshot leaves the series intact.

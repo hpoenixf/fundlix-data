@@ -1,5 +1,7 @@
 // Compiled in the empty installation directory. Import the public entry point only.
 import {
+  readAlpacaClose,
+  readHiThinkAdjustedCloses,
   readSofr,
   readCpiU,
   readFredDgs10,
@@ -92,3 +94,13 @@ if ((await compareUsCloses(symbol, query.on)).status !== 'incomplete')
   throw Error('comparison gate');
 if (typeof readSofr !== 'function' || typeof readCpiU !== 'function')
   throw Error('public data exports');
+
+const iex = await readAlpacaClose('IVV', '2025-06-12');
+if (iex.feed !== 'iex' || iex.status !== 'forbidden') throw Error('IEX authorization');
+const adjusted = await readHiThinkAdjustedCloses({
+  thscode: '510300.SH',
+  from: '2025-01-06',
+  through: '2025-01-08'
+});
+if (adjusted.status !== 'forbidden' || adjusted.unadjustedComparison !== 'incomparable')
+  throw Error('adjusted quote boundary');

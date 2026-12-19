@@ -148,3 +148,30 @@ const historical = await readHiThinkHoldings({
 本人核对权限、完整代码、份额和币种后运行 `./node_modules/.bin/fundlix-data hithink-month --live VERIFIED_THSCODE A CNY`。输出包含最近一笔有值的净值及月内记录。按估值日排序，周末或缺失日不顺延。通过 ESM 调用 `readHiThinkNavMonth` 时，可显式传入 `checkSnapshot: true` 多查一次最新快照。快照没有净值日期，和序列不一致时标记 different，无法核实时标记 unverified，均保留原序列。
 
 同花顺单次请求超时 8 秒，每个模块实例最多同时处理两次，超出返回 busy。默认不重试、不缓存；仅当调用方明确开启 `retryRateLimit: true`，秒限额才等待 1 秒后重试一次。可用 signal 取消。日限额、超时或无权限直接停止。[数据权限清单](https://github.com/hpoenixf/fundlix-data/blob/main/PROVIDERS.md) · [同日净值研究步骤](https://github.com/hpoenixf/fundlix-data/blob/main/skills/fund-nav-research/SKILL.md)
+
+## 来源核对记录
+
+以下两表沿用 [Fundlix 原核对记录](https://github.com/hpoenixf/fundlix/blob/724dec34edf807f52b605f97a3e58fddc8bc8abc/packages/fundlix-data/README.md)，日期为当时的披露快照。新版源码的同花顺快照选项、前复权日线和 Alpaca 入口见 [API](API.md)。[授权说明](PROVIDERS.md)列出了不能直接比较的行情。
+
+**管理人原表抽查**。易方达标普500指数证券投资基金（LOF）两期报告 §5.4.1 均列出 Apple Inc（AAPL US）。用公允价值除以 §3.1 的 A、C 类期末基金资产净值之和，金额单位为人民币元。
+
+| 报告期末 | 报告送出日 | 公允价值 | 合计净资产 | 复算及原表 |
+| --- | --- | ---: | ---: | ---: |
+| [2026-06-30](https://cdn.efunds.com.cn/owch/data/bulletin/20260721/%E6%98%93%E6%96%B9%E8%BE%BE%E6%A0%87%E6%99%AE500%E6%8C%87%E6%95%B0%E8%AF%81%E5%88%B8%E6%8A%95%E8%B5%84%E5%9F%BA%E9%87%91%EF%BC%88LOF%EF%BC%892026%E5%B9%B4%E7%AC%AC2%E5%AD%A3%E5%BA%A6%E6%8A%A5%E5%91%8A.pdf) | 2026-07-21 | 99,584,626.27 | 1,666,915,417.68 | 5.97% |
+| [2026-09-30](https://cdn.efunds.com.cn/owch/data/bulletin/20261027/%E6%98%93%E6%96%B9%E8%BE%BE%E6%A0%87%E6%99%AE500%E6%8C%87%E6%95%B0%E8%AF%81%E5%88%B8%E6%8A%95%E8%B5%84%E5%9F%BA%E9%87%91%EF%BC%88LOF%EF%BC%892026%E5%B9%B4%E7%AC%AC3%E5%AD%A3%E5%BA%A6%E6%8A%A5%E5%91%8A.pdf) | 2026-10-27 | 109,349,225.12 | 1,641,400,472.86 | 6.66% |
+
+以上为管理人报告复算。同花顺接口只做了注入响应测试，未验证真实权限、字段覆盖或数值一致性。
+
+## 基金身份与公开披露抽查（2026-12-19）
+
+从易方达各份额详情页读取名称、份额、计价单位和净值日期，从页面所列 2026 年三季报核对持仓。表中“可查”只表示管理人公开披露。所有有效样本的同花顺净值、持仓权限及代码后缀均**未实测**，不得用此表拼接请求或推断全市场覆盖。
+
+| 管理人入口 | 市场与份额 | 币种 | 单位净值日 | 持仓可查范围 |
+| --- | --- | --- | --- | --- |
+| [易方达沪深300ETF 510310](https://www.efunds.com.cn/fund/510310.shtml) | 上交所，场内 .SH | CNY | 2026-12-18 | 季报 §5.3.1 前十大股票 |
+| [易方达沪深300ETF联接A 110020](https://www.efunds.com.cn/fund/110020.shtml) | 场外 A | CNY | 2026-12-18 | 联接基金季报 §2.1.1 目标 ETF 为 510310，§5.4.1 直接持股 |
+| [易方达沪深300ETF联接C 007339](https://www.efunds.com.cn/fund/007339.shtml) | 场外 C | CNY | 2026-12-18 | 同一联接基金组合，份额净值单列 |
+| [易方达标普500指数（QDII-LOF）161125](https://www.efunds.com.cn/fund/161125.shtml) | A 类人民币，深交所上市 .SZ | CNY | 2026-12-17 | 季报 §5.4.1 前十大股票及存托凭证 |
+| 12X（合成无效代码） | 本地拒绝 | — | 不请求 | 不请求 |
+
+.SH 和 .SZ 标注上市市场。场外渠道的 .OF 见[供应商示例](https://github.com/Hithink-Tech-Org/Financial-API/blob/main/docs/api/fund/portfolio-holdings.md)，管理人页面无法证明某个 thscode 已获供应商确认。若只有“沪深300联接”或未指定 QDII 币种，先确认完整代码、渠道、份额和币种。查询联接份额时保留它自己的代码，穿透时再查目标 ETF。遇到境外休市或披露滞后，按估值日精确匹配，缺日留空。

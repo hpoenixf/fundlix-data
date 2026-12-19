@@ -108,3 +108,13 @@ unset FRED_API_KEY
 [接口与字段](API.md) · [来源使用边界](PROVIDERS.md)
 
 This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.
+
+### 源码候选版 · Alpaca Basic 历史日线
+
+先核对[地区和账户权限、行情方案](https://docs.alpaca.markets/us/docs/about-market-data-api)，仅在已有授权的本机注入 `APCA_API_KEY_ID` 和 `APCA_API_SECRET_KEY`。在源码目录构建后执行以下命令。
+
+```sh
+node dist/cli.mjs us-close --live alpaca IVV 2025-06-12
+```
+
+输出是 IEX 单市场的美元未复权日收盘价，时间戳表示纽约当日的日线起点。缺密钥或 HTTP 403 返回 forbidden，429 返回 rate-limited，未结束的日期返回 historical-only，缺日不借用前一天。不要混用分红或拆股调整后的价格。移除两个变量即可禁用。离线可运行 `node dist/cli.mjs` 看合成基金样例。授权边界与 [Yahoo Finance 暂不自动接入的依据](PROVIDERS.md)见来源说明。

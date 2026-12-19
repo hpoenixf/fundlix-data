@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -334,5 +334,49 @@ test('explicit public SOFR registration calls only the injected reader and retai
   } finally {
     input.destroy();
     output.destroy();
+  }
+});
+
+test('CLI and stdio agree on the same dated NAV, missing day and invalid date', async () => {
+  const sample = JSON.parse(
+    spawnSync(process.execPath, [fundlixCli, '--example'], {
+      env: {},
+      encoding: 'utf8'
+    }).stdout
+  );
+  const server = startServer();
+  try {
+    await server.request(1, 'initialize', {
+      protocolVersion: '2025-03-26',
+      capabilities: {},
+      clientInfo: { name: 'offline-parity', version: '1' }
+    });
+    for (const [id, on] of [
+      [2, query.on],
+      [3, '2028-03-02'],
+      [4, '2028-02-30']
+    ]) {
+      const request = { ...sample.query, on };
+      const local = spawnSync(process.execPath, [fundlixCli, '--input', '-'], {
+        env: {},
+        encoding: 'utf8',
+        input: JSON.stringify({ ...sample, query: request })
+      });
+      const { result } = await server.request(id, 'tools/call', {
+        name: 'query_data',
+        arguments: { dataset: 'fund-observations.sample', query: request }
+      });
+      if (id === 4) {
+        assert.equal(local.status, 1);
+        assert.equal(result.isError, true);
+        assert.equal(result.structuredContent.error, local.stderr.trim());
+      } else {
+        assert.equal(local.status, 0);
+        assert.deepEqual(result.structuredContent, JSON.parse(local.stdout));
+        assert.equal(result.structuredContent.status, id === 2 ? 'available' : 'missing');
+      }
+    }
+  } finally {
+    server.child.kill();
   }
 });
