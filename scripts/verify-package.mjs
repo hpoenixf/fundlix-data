@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { retain, waitForPublished } from './npm-release.mjs';
+import { installPublished, retain, waitForPublished } from './npm-release.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -52,6 +52,7 @@ try {
     install.push(
       '--registry=https://registry.npmjs.org/',
       '--prefer-online',
+      '--json',
       '--cache=' + join(root, 'registry-cache'),
       pkg.name + '@' + pkg.version
     );
@@ -60,7 +61,9 @@ try {
   const env = registry
     ? { PATH: process.env.PATH, HOME: root, npm_config_userconfig: join(root, '.npmrc') }
     : process.env;
-  execFileSync('npm', install, { cwd: root, env });
+  const installOnce = () => execFileSync('npm', install, { cwd: root, env });
+  if (registry) await installPublished(pkg.version, installOnce);
+  else installOnce();
   const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
   assert.deepEqual(Object.keys(lock.packages).sort(), ['', 'node_modules/' + pkg.name]);
   const installed = lock.packages['node_modules/' + pkg.name];

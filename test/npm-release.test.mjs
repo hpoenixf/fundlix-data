@@ -81,3 +81,35 @@ test('only a successful publish starts a new consumer without OIDC', () => {
   assert.match(consumer, /needs\.verify\.outputs\.sha256/);
   assert.doesNotMatch(consumer, /id-token|environment:|npm publish/);
 });
+
+test('only the anonymous consumer retries an exact npm install index lag after verification', async () => {
+  const { installPublished } = await import('../scripts/npm-release.mjs');
+  const missing = (target, code = 'ETARGET') => Object.assign(Error('npm install failed'), {
+    stdout: Buffer.from(JSON.stringify({error: {code, summary: 'No matching version found for ' + target + '.'}}))
+  });
+  const exact = pkg.name + '@' + pkg.version;
+  let attempts = 0;
+  let waited = 0;
+  const delay = async ms => { waited += ms; };
+  await installPublished(pkg.version, () => {
+    if (++attempts < 3) throw missing(exact);
+  }, delay);
+  assert.equal(attempts, 3);
+  assert.equal(waited, 20000);
+  for (const error of [
+    missing(exact, 'EINTEGRITY'), missing(exact, 'E403'), missing(exact, 'E404'),
+    missing('@fundlix/eval@' + pkg.version), missing(pkg.name + '@0.0.1'),
+    Object.assign(Error('npm install failed'), {stdout: 'not JSON'}), Error('offline')
+  ]) {
+    await assert.rejects(installPublished(pkg.version, () => { throw error; }, delay),
+      thrown => thrown === error);
+  }
+  assert.equal(waited, 20000);
+  attempts = 0;
+  await assert.rejects(installPublished(pkg.version, () => {
+    attempts++;
+    throw missing(exact);
+  }, delay), /npm install failed/);
+  assert.equal(attempts, 7);
+  assert.equal(waited, 80000);
+});

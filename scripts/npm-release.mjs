@@ -118,3 +118,24 @@ export async function waitForPublished(version, integrity, request = fetch, dela
   }
   throw Error('Published version did not become visible');
 }
+
+// npm's install index can trail the exact version endpoint. Only call this after
+// waitForPublished verifies the public version and its full SHA-512 integrity.
+export async function installPublished(version, install, delay = ms =>
+  new Promise(resolve => setTimeout(resolve, ms))) {
+  const expected = 'No matching version found for ' + name + '@' + version + '.';
+  for (let retry = 0; ; retry++) {
+    try {
+      return await install();
+    } catch (error) {
+      let failure;
+      try {
+        failure = JSON.parse(error.stdout)?.error;
+      } catch {
+        throw error;
+      }
+      if (retry >= 6 || failure?.code !== 'ETARGET' || failure.summary !== expected) throw error;
+      await delay(10_000);
+    }
+  }
+}
