@@ -123,7 +123,7 @@ export async function readUsClose(
     url,
     options,
     (body) => (av ? alpha : twelve)(body, symbol, on),
-    av ? undefined : 'apikey ' + key,
+    av ? undefined : { Authorization: 'apikey ' + key },
     !av
   );
   return { ...base, ...dated(on, result) };
@@ -161,4 +161,52 @@ export async function compareUsCloses(
     tolerance,
     ...compareDecimals(left.value, right.value, tolerance)
   } as const;
+}
+
+// IEX is a single venue. Keep it out of consolidated close comparisons.
+export async function readAlpacaClose(
+  symbol: UsSymbol,
+  on: string,
+  options: ReferenceOptions & { keyId?: string; secret?: string } = {}
+) {
+  validate(symbol, on);
+  const base = {
+    provider: 'alpaca',
+    symbol,
+    feed: 'iex',
+    currency: 'USD',
+    basis: 'close-unadjusted',
+    timezone: 'America/New_York',
+    source: 'https://docs.alpaca.markets/us/reference/stockbarsingle-1'
+  } as const;
+  const { keyId, secret } = options;
+  const eastern = new Intl.DateTimeFormat('sv-SE', { timeZone: base.timezone });
+  if (!hasKey(keyId) || !hasKey(secret))
+    return { ...base, timestamp: null, ...dated(on, failure('forbidden')) };
+  if (on >= eastern.format(new Date()))
+    return { ...base, timestamp: null, ...dated(on, failure('missing')), reason: 'historical-only' };
+  const url = new URL('https://data.alpaca.markets/v2/stocks/' + symbol + '/bars');
+  // Both endpoints are inclusive. US daily bars start at midnight Eastern.
+  url.search = new URLSearchParams({
+    start: on + 'T04:00:00Z', end: on + 'T05:00:00Z', asof: on,
+    timeframe: '1Day', feed: 'iex', adjustment: 'raw', currency: 'USD', limit: '1'
+  }).toString();
+  let timestamp: string | null = null;
+  const result = await referenceGet(url, options, (body) => {
+    if (body.symbol !== symbol || !Array.isArray(body.bars) ||
+        body.bars.length > 1 || body.next_page_token != null)
+      return failure('invalid-response');
+    if (!body.bars.length) return failure('missing');
+    const bar = body.bars[0];
+    if (!object(bar) || typeof bar.t !== 'string' || typeof bar.c !== 'number' ||
+        !/^\d{4}-\d{2}-\d{2}T0[45]:00:00(?:\.0+)?Z$/.test(bar.t) ||
+        bar.t.slice(0, 10) !== on ||
+        new Intl.DateTimeFormat('en-GB', { timeZone: base.timezone, hour: '2-digit',
+          minute: '2-digit', hourCycle: 'h23' }).format(new Date(bar.t)) !== '00:00')
+      return failure('invalid-response');
+    const parsed = price(String(bar.c));
+    if (parsed.status === 'available') timestamp = bar.t;
+    return parsed;
+  }, { 'APCA-API-KEY-ID': keyId, 'APCA-API-SECRET-KEY': secret });
+  return { ...base, timestamp, ...dated(on, result) };
 }
