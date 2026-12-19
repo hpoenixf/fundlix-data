@@ -1,0 +1,118 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readSofr, selectSofrAsOf as select } from '../src/index.mts';
+const on = '2025-03-07',
+  initial = '2025-03-10T08:01:00-04:00',
+  revision = '2025-03-10T14:33:00-04:00';
+const h = {
+  on,
+  completeThrough: '2025-03-11T00:00:00Z',
+  retrievedAt: '2025-03-11T00:01:00Z',
+  source: 'https://example.org/ledger',
+  versions: [
+    {
+      id: 'v2',
+      kind: 'revision',
+      publishedAt: revision,
+      value: '4.36',
+      reference: 'https://example.org/revision'
+    },
+    {
+      id: 'v1',
+      kind: 'initial',
+      publishedAt: initial,
+      value: '4.34',
+      reference: 'https://example.org/original'
+    }
+  ]
+};
+test('only the published vintage can be selected, inclusive and independent of input order', () => {
+  assert.equal(select(on, '2025-03-10T12:00:59Z', h).reason, 'not-yet-published');
+  const first = select(on, initial, h);
+  assert.equal(first.value, '4.34');
+  assert.equal(first.version.id, 'v1');
+  assert.equal(first.identityEvidence, 'caller-supplied');
+  assert.ok(!JSON.stringify(first).includes('4.36'));
+  assert.equal(select(on, '2025-03-10T18:32:59.999Z', h).value, '4.34');
+  const changed = select(on, revision, h);
+  assert.equal(changed.value, '4.36');
+  assert.equal(changed.initialPublishedAt, '2025-03-10T12:01:00.000Z');
+  assert.equal(changed.version.publishedAt, '2025-03-10T18:33:00.000Z');
+  assert.equal(changed.retrievedAt, '2025-03-11T00:01:00.000Z');
+});
+test('no proof of vintage, only a revision or expired coverage gives no value', () => {
+  assert.equal(select(on, initial).reason, 'history-unavailable');
+  for (const a of [{ versions: [h.versions[0]] }, { completeThrough: initial }, { versions: [] }]) {
+    const result = select(on, revision, { ...h, ...a });
+    assert.equal(result.value, null);
+    assert.equal(result.reason, 'incomplete-history');
+  }
+  for (const a of [
+    { on: '2025-03-06' },
+    { source: 'file:///tmp/a' },
+    { versions: [...h.versions, h.versions[0]] },
+    { retrievedAt: initial }
+  ])
+    assert.throws(() => select(on, revision, { ...h, ...a }));
+});
+test('require an explicit instant and disambiguate New York DST folds and gaps', () => {
+  for (const s of [
+    '2025-02-29T12:00:00Z',
+    '2025-03-10T12:00:00',
+    '2025-03-09T02:15:00-05:00[America/New_York]',
+    '2025-03-10T08:01:00-05:00[America/New_York]',
+    '2025-03-01T00:00:00+14:01',
+    '2025-03-01T00:00:00-00:00'
+  ])
+    assert.throws(() => select(on, s), /INVALID_DATE/);
+  for (const [offset, hour] of [
+    ['04', '05'],
+    ['05', '06']
+  ])
+    assert.equal(
+      select(on, '2025-11-02T01:30:00-' + offset + ':00[America/New_York]').asOf,
+      '2025-11-02T' + hour + ':30:00.000Z'
+    );
+});
+test('CLI, SDK and opt-in MCP agree without consulting the latest rate', () => {
+  const result = select(on, initial, h);
+  const call = (args, input) =>
+    spawnSync(process.execPath, ['src/cli.mts', ...args], { encoding: 'utf8', env: {}, input });
+  const command = ['sofr', '--on', on, '--as-of', initial];
+  const cli = call([...command, '--history', '-'], JSON.stringify(h));
+  assert.equal(cli.status, 0, cli.stderr);
+  assert.deepEqual(JSON.parse(cli.stdout), result);
+  assert.equal(JSON.parse(call(command).stdout).reason, 'history-unavailable');
+  const req = (id, method, params) => JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n';
+  const stream =
+    req(1, 'initialize', {
+      protocolVersion: '2025-03-26',
+      capabilities: {},
+      clientInfo: { name: 'fixture', version: '1' }
+    }) +
+    req(2, 'tools/call', {
+      name: 'query_data',
+      arguments: {
+        dataset: 'reference-rates.sofr',
+        query: { on, asOf: initial, history: h, metric: 'rates.sofr' }
+      }
+    });
+  const mcp = call(['--mcp-server', '--public-sofr'], stream);
+  const response = mcp.stdout
+    .trim()
+    .split('\n')
+    .map((s) => JSON.parse(s))
+    .find((r) => r.id === 2);
+  assert.deepEqual(response.result.structuredContent.observation, result);
+});
+
+test('readSofr never falls through to a live request for historical options', async () => {
+  const fetchImpl = () => assert.fail('sent a request');
+  assert.equal((await readSofr(on, { asOf: initial, fetchImpl })).value, null);
+  assert.deepEqual(
+    await readSofr(on, { asOf: initial, history: h, fetchImpl }),
+    select(on, initial, h)
+  );
+  await assert.rejects(readSofr(on, { history: h, fetchImpl }), /INVALID_CONTRACT/);
+});

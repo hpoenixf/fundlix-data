@@ -30,3 +30,13 @@ The query has the shape `{ "fund": { "market": "SSE", "code": "510300", "shareCl
 Every result retains the selected observation's original date, publication date, retrieval time, basis, unit, currency, value, provider, source reference and identity evidence. Values are decimal strings. A known-by cutoff hides an observation published later or with unknown publication date. The server does not carry values across gaps, mix fund identities or substitute metrics.
 
 Errors are returned as MCP tool errors with stable messages such as `LOCAL_OBSERVATIONS_REQUIRED`, `UNKNOWN_DATASET`, `INVALID_CURSOR`, or the underlying Fundlix validation code. There is no live provider access in this MCP entry point. Existing CLI commands and library functions keep their separate authorization and network behavior.
+
+### Historical SOFR
+
+Enable `--public-sofr` and call `query_data` with dataset `reference-rates.sofr`.
+Add `asOf` and optional `history` inside `query` alongside `metric: "rates.sofr"`
+and `on`. Use the [caller-supplied ledger](API.md#sofr-as-known-at-a-cutoff--截止时点可知的-sofr).
+A historical request never calls the network. It returns `fundlix-sofr-vintage@1`
+with either the selected observation and its version or a null observation and a
+missing reason. A ledger without a cutoff is invalid. Without either field the
+original public effective-day query is unchanged.

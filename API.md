@@ -97,3 +97,46 @@ Each snapshot carries a source reference, revision, disclosure day and UTC retri
 | `readWage(query, rows)` | Exact region, level, year, employer population, classification, industry, occupation, statistic, tax treatment and measure. Null industry or occupation denotes an aggregate row, never a wildcard. Annual wages use CNY. Nominal and real growth use percent. No joining marginal tables. |
 
 The host owns returns, FX translation, valuation ranks, exposure differences, financial decisions and scheduling. See [provider boundaries](PROVIDERS.md) and the [source checks](https://github.com/hpoenixf/fundlix-data/blob/main/RESEARCH-CHECKS.md).
+
+### SOFR as known at a cutoff / 截止时点可知的 SOFR
+
+`readSofr(on)` and `fundlix-data sofr --on DATE` still query the effective day.
+For a vintage, use `await readSofr(on, { asOf, history })` or the synchronous
+`selectSofrAsOf(on, asOf, history)`. Both run locally. Missing evidence returns
+`value: null` with a reason, never the current observation. The CLI prints that
+result and exits 1 when missing. Cutoffs are inclusive.
+
+Save this fictional ledger as `history.json`. No provider attestation is implied.
+
+```json
+{
+  "on": "2025-03-07",
+  "source": "https://example.org/ledger",
+  "completeThrough": "2025-03-11T00:00:00Z",
+  "retrievedAt": "2025-03-11T00:01:00Z",
+  "versions": [
+    {"id":"v1","kind":"initial","publishedAt":"2025-03-10T08:01:00-04:00","value":"4.34","reference":"https://example.org/original"},
+    {"id":"v2","kind":"revision","publishedAt":"2025-03-10T14:33:00-04:00","value":"4.36","reference":"https://example.org/revision"}
+  ]
+}
+```
+
+```sh
+fundlix-data sofr --on 2025-03-07 --as-of 2025-03-10T13:00:00Z --history history.json
+```
+
+This returns 4.34 percent. Each ledger covers one effective day, one initial
+publication and up to 63 corrections. The caller must document complete coverage
+through the cutoff and provide HTTPS references without credentials, query or
+fragment. Retrieval can occur later. No history, a revision alone, or incomplete
+coverage cannot establish an earlier rate. An earlier cutoff than the initial
+publication returns `not-yet-published`. Use ISO timestamps with seconds, optional
+1–3 fractional digits and Z or a numerical offset. Append `[America/New_York]`
+to validate New York wall time and its offset across DST transitions.
+
+生效日、首次公开、修订公开和抓取时间分别保留。版本记录由调用方提供，须能证明截至查询时的完整性。未提供时不请求最新值。上例为合成数据，不代表真实利率或供应商历史留存能力。
+
+On 2026-12-19 UTC the [NY Fed 2025-03-07 response](https://markets.newyorkfed.org/api/rates/secured/sofr/search.json?startDate=2025-03-07&endDate=2025-03-07)
+contained one row with effectiveDate and revisionIndicator, without separate
+publication timestamps or a version ledger. The [revision policy](https://www.newyorkfed.org/markets/reference-rates/additional-information-about-reference-rates)
+does not supply those timestamps. This check covers only that response.

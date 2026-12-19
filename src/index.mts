@@ -78,3 +78,4 @@ export {
   type Consumption,
   type Wage
 } from './china-statistics.mts';
+export { selectSofrAsOf } from './sofr-history.mts';
