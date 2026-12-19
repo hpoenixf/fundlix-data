@@ -6,10 +6,10 @@
 
 A read-only TypeScript library for dated fund observations, disclosed holdings, annual revenue and official reference rates. Each result keeps the source, units and observation date where known. No database, agent runtime, model or account is required for the offline demo.
 
-The source checkout includes a preview of the `fundlix-data-mcp` stdio server. The published 1.1.0 tarball predates this entry point. It exposes discovery, descriptions, the synthetic offline example and caller-supplied local observations. It makes no network requests by default and has no MCP SDK runtime dependency. An explicit `--public-sofr` flag enables only the public New York Fed SOFR series. See the [MCP setup and tool contract](MCP.md).
+Version 1.2.0 adds the `fundlix-data-mcp` stdio server. It exposes discovery, descriptions, the synthetic offline example and caller-supplied local observations. It makes no network requests by default and has no MCP SDK runtime dependency. An explicit `--public-sofr` flag enables only the public New York Fed SOFR series. See the [MCP setup and tool contract](MCP.md).
 
 ```sh
-npm install --save-exact @fundlix/data@1.1.0
+npm install --save-exact @fundlix/data@1.2.0
 npx fundlix-data
 ```
 
@@ -63,7 +63,7 @@ npm run verify:package
 npm pack --ignore-scripts
 mkdir ../fundlix-consumer && cd ../fundlix-consumer
 npm init -y
-npm install --offline --ignore-scripts ../fundlix-data/fundlix-data-1.1.0.tgz
+npm install --offline --ignore-scripts ../fundlix-data/fundlix-data-1.2.0.tgz
 ./node_modules/.bin/fundlix-data
 ```
 

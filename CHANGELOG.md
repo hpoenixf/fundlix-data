@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 1.2.0
 
 - Add an optional zero-runtime-dependency stdio MCP server with paged discovery, dataset descriptions, an offline synthetic sample and queries over caller-supplied local observations.
 - Preserve observation provenance, exact dates, disclosure cutoffs, missing days and metric identity in MCP results.

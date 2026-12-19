@@ -467,7 +467,7 @@ export function startMcpServer(
           result = {
             protocolVersion: supported.includes(requested) ? requested : '2025-03-26',
             capabilities: { tools: { listChanged: false } },
-            serverInfo: { name: 'fundlix-data', version: '1.1.0' },
+            serverInfo: { name: 'fundlix-data', version: '1.2.0' },
             instructions:
               'Read-only official Data server. The bundled sample is synthetic. Local observations are accepted only when explicitly supplied by the caller.'
           };

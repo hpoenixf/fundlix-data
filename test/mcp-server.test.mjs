@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import manifest from '../package.json' with { type: 'json' };
 
 const cli = fileURLToPath(new URL('../src/mcp-cli.mts', import.meta.url));
 const fundlixCli = fileURLToPath(new URL('../src/cli.mts', import.meta.url));
@@ -91,6 +92,7 @@ test('stdio MCP discovers, describes and reads the bundled offline sample', asyn
       clientInfo: { name: 'contract-test', version: '1' }
     });
     assert.equal(initialized.result.serverInfo.name, 'fundlix-data');
+    assert.equal(initialized.result.serverInfo.version, manifest.version);
     assert.ok(initialized.result.capabilities.tools);
     assert.ok(!initialized.result.instructions.includes('SOFR'));
     const listed = await server.request(2, 'tools/list');

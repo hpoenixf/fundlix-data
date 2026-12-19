@@ -11,7 +11,7 @@
 ```text
 我想查询 2025-01-02 的美国十年期国债收益率，按 2025-01-06 当时可见的数据核对。
 
-请用 @fundlix/data 1.1.0 帮我在当前项目完成这一个只读任务。
+请用 @fundlix/data 1.2.0 帮我在当前项目完成这一个只读任务。
 先检查 Node 版本和现有依赖。若未安装，在新的临时目录安装固定版本，运行离线样例和 --help。
 阅读包内 CONNECT.zh-CN.md，说明需要哪个来源、什么权限、是否有免 Key 方案。
 只检查相关环境变量有没有值。缺少时给我官方申请链接、菜单位置和变量名，
@@ -38,7 +38,7 @@
 ```sh
 node --version
 npm init -y
-npm install --save-exact @fundlix/data@1.1.0
+npm install --save-exact @fundlix/data@1.2.0
 npx fundlix-data
 npx fundlix-data --help
 npx fundlix-data sofr --on 2025-01-02

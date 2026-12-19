@@ -6,10 +6,10 @@
 
 面向研究的只读数据接口。把数值、指标、来源和日期一并保存：单位净值、累计净值、复权净值和场内收盘价不是一回事。无 Fundlix Runtime、界面、账户、PostgreSQL 或模型依赖。安装后直接运行离线样例，无需申请密钥。
 
-源码中提供了 `fundlix-data-mcp` stdio 服务预览版，已发布的 npm 1.1.0 尚不包含该入口。预览版支持数据发现、描述、离线合成样例和调用方传入的本地观察记录。默认不发起网络请求，也不依赖 MCP SDK 运行时。显式传入 `--public-sofr` 后才会开放纽约联储公开 SOFR 查询。使用方式和工具契约见 [MCP 指南](MCP.md)。
+1.2.0 新增 `fundlix-data-mcp` stdio 服务，支持数据发现、描述、离线合成样例和调用方传入的本地观察记录。默认不发起网络请求，也不依赖 MCP SDK 运行时。显式传入 `--public-sofr` 后才会开放纽约联储公开 SOFR 查询。使用方式和工具契约见 [MCP 指南](MCP.md)。
 
 ```sh
-npm install --save-exact @fundlix/data@1.1.0
+npm install --save-exact @fundlix/data@1.2.0
 npx fundlix-data
 ```
 
@@ -57,7 +57,7 @@ npm run build
 node --test test/*.test.mjs
 npm pack --ignore-scripts
 # In an empty consumer directory:
-npm install --offline --ignore-scripts /path/to/fundlix-data-1.1.0.tgz
+npm install --offline --ignore-scripts /path/to/fundlix-data-1.2.0.tgz
 ./node_modules/.bin/fundlix-data
 ```
 
