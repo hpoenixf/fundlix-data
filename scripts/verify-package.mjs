@@ -1,4 +1,5 @@
-import { retain } from './npm-release.mjs';
+import { createHash } from 'node:crypto';
+import { retain, waitForPublished } from './npm-release.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -37,6 +38,12 @@ try {
   const install = ['install', '--no-audit', '--no-fund', '--ignore-scripts', '--save-exact'];
   if (registry) {
     assert.equal(pkg.private, false, 'candidate still private; public verification disabled');
+    const expected = process.env.EXPECTED_SHA256;
+    if (expected !== undefined) {
+      const bytes = readFileSync(join(root, packed.filename));
+      assert.equal(createHash('sha256').update(bytes).digest('hex'), expected);
+    }
+    await waitForPublished(pkg.version, packed.integrity);
     install.push(
       '--registry=https://registry.npmjs.org/',
       '--prefer-online',
@@ -44,7 +51,11 @@ try {
       pkg.name + '@' + pkg.version
     );
   } else install.push('--offline', './' + packed.filename);
-  execFileSync('npm', install, { cwd: root });
+  // Never pass a developer login or a staging credential to the public consumer.
+  const env = registry
+    ? { PATH: process.env.PATH, HOME: root, npm_config_userconfig: join(root, '.npmrc') }
+    : process.env;
+  execFileSync('npm', install, { cwd: root, env });
   const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
   const installed = lock.packages['node_modules/' + pkg.name];
   assert.equal(installed.version, pkg.version);

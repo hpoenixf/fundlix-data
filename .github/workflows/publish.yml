@@ -52,6 +52,8 @@ jobs:
   publish:
     needs: verify
     if: github.repository == 'hpoenixf/fundlix-data' && github.event_name == 'push' && github.ref_type == 'tag' && github.ref_protected && needs.verify.outputs.eligible == 'true'
+    outputs:
+      sent: ${{ steps.send.outputs.sent }}
     environment: npm-production
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -80,5 +82,36 @@ jobs:
           FUNDLIX_VERIFIED_DIR: ${{ runner.temp }}/verified
           EXPECTED_SHA256: ${{ needs.verify.outputs.sha256 }}
         run: node scripts/npm-release.mjs recheck
-      - if: steps.guard.outputs.eligible == 'true'
-        run: npm publish "$RUNNER_TEMP/verified/package.tgz" --registry=https://registry.npmjs.org/ --access public --ignore-scripts --provenance
+      - id: send
+        if: steps.guard.outputs.eligible == 'true'
+        run: |
+          npm publish "$RUNNER_TEMP/verified/package.tgz" --registry=https://registry.npmjs.org/ --access public --ignore-scripts --provenance
+          echo 'sent=true' >> "$GITHUB_OUTPUT"
+
+  consumer:
+    needs: [verify, publish]
+    if: needs.publish.outputs.sent == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify the public registry and a fresh anonymous installation
+        env:
+          EXPECTED_SHA256: ${{ needs.verify.outputs.sha256 }}
+        run: |
+          npm run verify:package -- --registry
+          {
+            echo "Verified @fundlix/data@${GITHUB_REF_NAME#v} from npm in an empty project."
+            echo "SHA-256 $EXPECTED_SHA256"
+            echo "Run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } >> "$GITHUB_STEP_SUMMARY"

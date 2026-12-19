@@ -23,17 +23,23 @@ export function validate(pkg, tag) {
   assert.equal(pkg.publishConfig.registry ?? 'https://registry.npmjs.org/', 'https://registry.npmjs.org/');
 }
 
-// An auth error, proxy page, redirect or network failure is never a missing version.
+// Only npm's version-specific JSON 404 denotes absence.
+async function registryVersion(version, request) {
+  const response = await request('https://registry.npmjs.org/@fundlix%2fdata/' + version, {
+    redirect: 'error',
+    signal: AbortSignal.timeout(15000)
+  });
+  if (response.status === 200) return response;
+  if (response.status === 404 && await response.json() === 'version not found: ' + version)
+    return null;
+  throw Error('Unexpected registry response ' + response.status);
+}
+
 export async function eligible(version, request = fetch) {
-  const url = 'https://registry.npmjs.org/@fundlix%2fdata/';
-  const get = suffix => request(url + suffix, { redirect: 'error', signal: AbortSignal.timeout(15000) });
-  const exact = await get(version);
-  if (exact.status === 200) return false;
-  if (exact.status !== 404 || await exact.json() !== 'version not found: ' + version)
-    throw Error('Unexpected registry response ' + exact.status);
+  if (await registryVersion(version, request)) return false;
   if (!later(version, baseline)) return false;
-  const latest = await get('latest');
-  assert.equal(latest.status, 200);
+  const latest = await registryVersion('latest', request);
+  assert.ok(latest);
   const current = await latest.json();
   assert.equal(current.name, name);
   assert.ok(stable.test(current.version) || current.version === '0.0.0-stage');
@@ -88,4 +94,21 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     output('sha256', sha);
     if (mode === 'recheck') output('eligible', await eligible(pkg.version));
   }
+}
+
+// A new version can take a moment to become visible at the public npm endpoint.
+export async function waitForPublished(version, integrity, request = fetch, delay = ms =>
+  new Promise(resolve => setTimeout(resolve, ms))) {
+  for (let attempt = 1; attempt <= 12; attempt++) {
+    const response = await registryVersion(version, request);
+    if (response) {
+      const record = await response.json();
+      assert.equal(record.name, name);
+      assert.equal(record.version, version);
+      assert.equal(record.dist.integrity, integrity);
+      return;
+    }
+    if (attempt < 12) await delay(5000);
+  }
+  throw Error('Published version did not become visible');
 }
