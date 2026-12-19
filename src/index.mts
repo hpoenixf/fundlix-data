@@ -1,11 +1,15 @@
+export { FundDataError, type FundDataErrorCode } from './errors.mts';
 export {
   fundIdentity,
   fundObservation,
   fundQuery,
+  selectFundHistory,
   selectFundObservation
 } from './fund-observation.mts';
 
 export type {
+  FundHistory,
+  ObservationStatus,
   FundIdentity,
   FundMetric,
   FundObservation,

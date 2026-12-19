@@ -1,0 +1,75 @@
+// Compiled in the empty installation directory. Import the public entry point only.
+import {
+  FundDataError,
+  type FundDataErrorCode,
+  type FundIdentity,
+  type FundSource,
+  type FundObservation,
+  type FundObservationResult,
+  type FundComparison,
+  type FundQuery,
+  type FundHistory,
+  type ObservationStatus,
+  readFund,
+  selectFundHistory,
+  selectFundObservation,
+  compareFundObservations,
+  readBankOfCanadaUsdCad,
+  readHiThinkHoldings,
+  readHiThinkNavMonth,
+  readHiThinkUnitNav,
+  checkEuroReferenceRate,
+  createSecEdgarReader,
+  SecEdgarError,
+  fundQuery,
+  fundIdentity,
+  fundObservation
+} from '@fundlix/data';
+
+const fund: FundIdentity = fundIdentity({ market: 'SSE', code: '999999', shareClass: null });
+const query: FundQuery = fundQuery({ fund, on: '2026-12-16', knownBy: null, metric: 'unit-nav' });
+const row: FundObservation = fundObservation({
+  fund,
+  metric: query.metric,
+  basis: 'per-share-unadjusted',
+  unit: 'currency-per-share',
+  currency: 'CNY',
+  value: '0',
+  observedOn: query.on,
+  reportPeriodEnd: null,
+  disclosedOn: null,
+  retrievedAt: '2026-12-16T12:00:00.000Z',
+  status: 'available',
+  source: { provider: 'fixture', reference: 'synthetic:zero', identityEvidence: 'synthetic' }
+});
+
+const read: FundSource = async (q, signal) => {
+  if (q.metric !== 'unit-nav' || signal?.aborted) throw Error('query');
+  return [row];
+};
+const result: FundObservationResult = await readFund(query, read);
+const status: ObservationStatus = result.status;
+if (status !== 'available' || result.observation?.value !== '0') throw Error('zero');
+if (selectFundObservation(query, []).status !== 'missing') throw Error('missing');
+const history: FundHistory = selectFundHistory(query, [row], '2026-12-15');
+if (history.days.length !== 2 || history.latestAvailable?.value !== '0') throw Error('history');
+const comparison: FundComparison = compareFundObservations(query, [], []);
+if (comparison.status !== 'incomplete') throw Error('comparison');
+const expected: FundDataErrorCode = 'FUND_DATA_AMBIGUOUS_OBSERVATION';
+try {
+  await readFund(query, [row, row]);
+  throw Error('duplicate accepted');
+} catch (error) {
+  if (!(error instanceof FundDataError) || error.code !== expected) throw error;
+}
+if ((await readHiThinkHoldings({ thscode: fund.code + '.SYN' })).status !== 'forbidden')
+  throw Error('missing key');
+for (const fn of [
+  readBankOfCanadaUsdCad,
+  checkEuroReferenceRate,
+  readHiThinkNavMonth,
+  readHiThinkUnitNav,
+  createSecEdgarReader,
+  SecEdgarError
+])
+  if (typeof fn !== 'function') throw Error('missing export');

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { selectFundHistory } from './fund-observation.mts';
 import { checkEuroReferenceRate } from './eur-usd.mts';
 import { readBankOfCanadaUsdCad } from './boc-fx.mts';
 import { closeSync, openSync, readSync } from 'node:fs';
@@ -29,7 +30,7 @@ const args = process.argv.slice(2);
 try {
   if (args.length === 1 && args[0] === '--help')
     console.log(
-      'Usage: fundlix-data [--input FILE|-] (local)\n       fundlix-data --example (print editable JSON)\n       fundlix-data hithink-holdings --live VERIFIED_THSCODE [stock|bond REPORT_TYPE END_DATE] [--known-by DATE]\n       fundlix-data --input FILE --source ROWS.json|-\n       fundlix-data --input FILE --compare ROWS.json|- [--tolerance DECIMAL]\n       fundlix-data hithink-month --live VERIFIED_THSCODE SHARE_CLASS CURRENCY\n       fundlix-data hithink-nav --live VERIFIED_THSCODE SHARE_CLASS DATE CURRENCY (requires authorized Key)\n       fundlix-data sec-edgar --issuer AAPL --period-end YYYY-MM-DD (SEC contact, no Key)\n       fundlix-data boc-usd-cad --on YYYY-MM-DD (public, no Key)\n       fundlix-data check-eur-usd --on YYYY-MM-DD (ECB and Bundesbank)'
+      'Usage: fundlix-data [--input FILE|-] (local)\n       fundlix-data --example (print editable JSON)\n       fundlix-data hithink-holdings --live VERIFIED_THSCODE [stock|bond REPORT_TYPE END_DATE] [--known-by DATE]\n       fundlix-data --input FILE [--source ROWS.json|-] [--from YYYY-MM-DD]\n       fundlix-data --input FILE --compare ROWS.json|- [--tolerance DECIMAL]\n       fundlix-data hithink-month --live VERIFIED_THSCODE SHARE_CLASS CURRENCY\n       fundlix-data hithink-nav --live VERIFIED_THSCODE SHARE_CLASS DATE CURRENCY (requires authorized Key)\n       fundlix-data sec-edgar --issuer AAPL --period-end YYYY-MM-DD (SEC contact, no Key)\n       fundlix-data boc-usd-cad --on YYYY-MM-DD (public, no Key)\n       fundlix-data check-eur-usd --on YYYY-MM-DD (ECB and Bundesbank)'
     );
   else if (args.length === 1 && args[0] === '--example') {
     console.log(JSON.stringify(localJson(sample), null, 2));
@@ -93,16 +94,19 @@ try {
     console.log(JSON.stringify(result, null, 2));
     if (result.status !== 'available') process.exitCode = 1;
   } else {
-    const [flag, file, action, rowsFile, option, tolerance] = args;
-    const replace = action === '--source' && args.length === 4;
+    const history = (args.length === 4 || args.length === 6) && args.at(-2) === '--from';
+    const localArgs = history ? args.slice(0, -2) : args;
+    const [flag, file, action, rowsFile, option, tolerance] = localArgs;
+    const replace = action === '--source' && localArgs.length === 4;
     const compare =
+      !history &&
       action === '--compare' &&
       (args.length === 4 || (args.length === 6 && option === '--tolerance'));
     if (
       args.length &&
       (flag !== '--input' ||
         !file ||
-        (args.length !== 2 && !replace && !compare) ||
+        (localArgs.length !== 2 && !replace && !compare) ||
         (file === '-' && rowsFile === '-'))
     )
       throw Error('FUND_DATA_USAGE');
@@ -114,7 +118,9 @@ try {
       throw Error('FUND_DATA_INVALID_INPUT');
     const rows = action ? localJson(rowsFile) : data.observations;
     if (!Array.isArray(rows)) throw Error('FUND_DATA_INVALID_INPUT');
-    if (compare) {
+    if (history) {
+      console.log(JSON.stringify(selectFundHistory(data.query, rows, args.at(-1)!), null, 2));
+    } else if (compare) {
       const report = compareFundObservations(data.query, data.observations, rows, tolerance);
       console.log(JSON.stringify(report, null, 2));
       if (report.status !== 'match') process.exitCode = 1;

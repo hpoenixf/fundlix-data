@@ -1,3 +1,4 @@
+import { FundDataError } from './errors.mts';
 import { asiaDay, fundDay } from './fund-observation.mts';
 import { readItems, type Transport, type FailureState } from './hithink-http.mts';
 import { object } from './input.mts';
@@ -30,7 +31,7 @@ export async function readHiThinkHoldings(options: HoldingsRequest) {
         !/^[a-z_]{1,32}$/.test(history.reportType) ||
         !fundDay(history.end)))
   )
-    throw new Error('FUND_DATA_INVALID_HOLDINGS_REQUEST');
+    throw new FundDataError('FUND_DATA_INVALID_HOLDINGS_REQUEST');
   const request = (path: string) => {
     const url = new URL('https://fuyao.aicubes.cn/api/fund/portfolio/' + path);
     url.searchParams.set('thscode', thscode);

@@ -1,3 +1,4 @@
+import { FundDataError } from './errors.mts';
 import { parseInput } from './input.mts';
 
 // Official, daily indicative reference rate. Not a fund NAV, trade price or end-of-day quote.
@@ -29,7 +30,7 @@ export async function readBankOfCanadaUsdCad(
     !Number.isFinite(t) ||
     new Date(t).toISOString().slice(0, 10) !== date
   )
-    throw new Error('FUND_DATA_INVALID_DATE');
+    throw new FundDataError('FUND_DATA_INVALID_DATE');
   const url =
     'https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?start_date=' +
     date +
