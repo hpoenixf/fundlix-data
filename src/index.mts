@@ -13,7 +13,7 @@ export type {
   FundQuery
 } from './fund-observation.mts';
 
-export { readHiThinkUnitNav } from './hithink-nav.mts';
+export { readHiThinkUnitNav, readHiThinkNavMonth } from './hithink-nav.mts';
 
 export { createSecEdgarReader, SecEdgarError } from './sec-edgar-annual-revenue.mts';
 

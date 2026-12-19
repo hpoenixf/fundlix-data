@@ -4,14 +4,14 @@ import { readBankOfCanadaUsdCad } from './boc-fx.mts';
 import { readFileSync } from 'node:fs';
 import { exact, parseInput } from './input.mts';
 import { selectFundObservation } from './fund-observation.mts';
-import { readHiThinkUnitNav } from './hithink-nav.mts';
+import { readHiThinkUnitNav, readHiThinkNavMonth } from './hithink-nav.mts';
 import { createSecEdgarReader, SecEdgarError } from './sec-edgar-annual-revenue.mts';
 
 const args = process.argv.slice(2);
 try {
   if (args.length === 1 && args[0] === '--help')
     console.log(
-      'Usage: fundlix-data [--input FILE|-] (local)\n       fundlix-data hithink-nav --live VERIFIED_THSCODE SHARE_CLASS DATE CURRENCY (requires authorized Key)\n       fundlix-data sec-edgar --issuer AAPL --period-end YYYY-MM-DD (SEC contact, no Key)\n       fundlix-data boc-usd-cad --on YYYY-MM-DD (public, no Key)\n       fundlix-data check-eur-usd --on YYYY-MM-DD (ECB and Bundesbank)'
+      'Usage: fundlix-data [--input FILE|-] (local)\n       fundlix-data hithink-month --live VERIFIED_THSCODE SHARE_CLASS CURRENCY\n       fundlix-data hithink-nav --live VERIFIED_THSCODE SHARE_CLASS DATE CURRENCY (requires authorized Key)\n       fundlix-data sec-edgar --issuer AAPL --period-end YYYY-MM-DD (SEC contact, no Key)\n       fundlix-data boc-usd-cad --on YYYY-MM-DD (public, no Key)\n       fundlix-data check-eur-usd --on YYYY-MM-DD (ECB and Bundesbank)'
     );
   else if (args.length === 3 && args[0] === 'check-eur-usd' && args[1] === '--on') {
     const result = await checkEuroReferenceRate(args[2]);
@@ -33,6 +33,16 @@ try {
     console.log(
       JSON.stringify(await reader.annualRevenue({ issuer: args[2], periodEnd: args[4] }), null, 2)
     );
+  } else if (args.length === 5 && args[0] === 'hithink-month' && args[1] === '--live') {
+    const [thscode, shareClass, currency] = args.slice(2);
+    const result = await readHiThinkNavMonth({
+      fund: { market: 'CN-OTC', code: thscode.slice(0, 6), shareClass },
+      thscode,
+      currency,
+      apiKey: process.env.HITHINK_FINANCE_API_KEY
+    });
+    console.log(JSON.stringify(result, null, 2));
+    if (result.status !== 'available') process.exitCode = 1;
   } else if (args.length === 6 && args[0] === 'hithink-nav' && args[1] === '--live') {
     const [thscode, shareClass, on, currency] = args.slice(2);
     const result = await readHiThinkUnitNav({
