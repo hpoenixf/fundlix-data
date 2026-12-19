@@ -75,3 +75,33 @@ This product uses the FRED® API but is not endorsed or certified by the Federal
 - `readAlpacaClose('IVV', '2025-06-12', { keyId, secret })` reads one raw IEX daily bar. The same symbol allowlist as `readUsClose` applies. The timestamp is the bar start at New York midnight, not the closing auction time. An absent bar stays missing. A request for today or later returns missing with reason `historical-only` locally. The feed does not represent consolidated trading, so it is excluded from `compareUsCloses`.
 - `readHiThinkAdjustedCloses({ thscode, from, through, apiKey })` accepts one verified SH or SZ ETF identifier and up to 31 inclusive calendar days in Shanghai. It returns only reported days, with null for an explicitly missing close. Currency is unknown. The separate result has basis `close-forward-adjusted` and cannot be passed as an unadjusted observation. No Wind request is made.
 - Append `--check-snapshot` to `hithink-month --live VERIFIED_THSCODE A CNY` to request one extra snapshot when a dated value exists. Only the monthly series supplies valuation dates. A different or unverified snapshot leaves the series intact.
+
+## Local research from versioned disclosures
+
+Build the checkout with `npm ci --ignore-scripts && npm run build`, then run `node examples/research.mjs`. The [example](examples/research.mjs) imports the public SDK. The [inputs](examples/research-inputs.mjs) are synthetic. The same files ship with the package under `examples/`. None of these functions fetch data or read files. Supply normalized objects from permitted local records. Retain the inputs with the result to reproduce a report.
+
+Each input snapshot carries a source reference, revision, disclosure date and UTC retrieval timestamp. All fields in a snapshot share its provenance. Use a new version when terms change. Never combine facts from different disclosures under one reference. The caller supplies verified trading dates and the applicable product terms. Dates are ISO calendar days in the source's market. A later retrieval can document an earlier publication. It cannot establish that a value was public earlier. Invalid contracts throw `FUND_DATA_INVALID_CONTRACT`. Comparisons that cannot be supported return `incomparable` with a reason. Percentages use 5 for 5%. Reported differences use percentage points. Numeric calculations use JavaScript numbers rounded to ten decimal places at output.
+
+### Product terms and fees
+
+`selectFundProfile({fund, currency, on, knownBy}, versions)` uses the existing market, code and share class identity. A name lookup uses `{name,on,knownBy}` and returns candidates when ambiguous. The newest effective version disclosed by the cutoff wins. Equal-date conflicts require review. Future terms do not fill historical gaps. For a current-only file, set effectiveOn to its documented as-of date. Keep share inception, parent, listing, feeder target, tracked index and the original contractual benchmark separate.
+
+The example compares two shares on the same day. Annual components total 0.6% and 0.9%. Reported all-in fees take precedence over the component subtotal. A missing component leaves that subtotal unknown. Subscription and redemption charges stay separate. No investment amount or holding period is assumed.
+
+### Calendar-year returns and currency
+
+`compareAnnualReturns(input)` requires a profile covering the full period and explicit closing dates from a calendar for the previous and current December. Supply the contract index identifier, currency and price, gross total-return or net total-return basis. Composite contracts are unsupported. A tracked index cannot fill a missing benchmark. For a change of contract during the year, do not submit one profile as covering both regimes.
+
+For unit NAV, list every per-share cash distribution after the opening date through the closing date. An empty array asserts no distributions. The example holds cash without reinvestment, taxes or charges. (102 + 3) / 100 − 1 gives 5%. The benchmark gained 4%, leaving +1 percentage point. Adjusted NAV already reflects distributions and rejects an additional cash list. The output retains both sides and revision identifiers under `fundlix-annual-comparison@1`. The difference is a period return gap, not annualized tracking error.
+
+For a single unhedged USD benchmark and CNY share, supply verified FX policy, fixing time, time zone, quote direction and rate type. Dates must match both series. Normalize to CNY per USD. A USD gain of 10% and a change from 7 to 6.65 produce 10% − 5% − 0.5% = 4.5%. The example fund earned 5%, so 0.5 percentage points remain unexplained. A CNY contract uses its CNY return directly, with no second conversion or inferred attribution.
+
+### CSI 300 month-end PE
+
+`rankCsi300PE(input)` takes 1–60 completed months before the cutoff month, default 60. Supply the last trading day of each month separately from the observations. No earlier quote fills a missing month end. Only CSI 300 (`000300.SH`) PE-TTM with a known aggregation and loss treatment qualifies. Changing methodology starts a new series. A missing or ambiguous current month gives no rank. The rank includes the current value and all ties. For 8, 10, 12, 10, three of four values are at most 10, or 75%. Only four months are covered in this example, so this is not a five-year estimate.
+
+### Historical weights
+
+`compareIndexWeights(input)` uses the profile's tracking index and the exact fund report date. Each file has a publication date, effective day and inclusive last valid day. A later announcement does not take effect early. An expired replacement cannot reactivate an older file. Use stable security identifiers qualified by market, independent of display names. Normalize the denominator only when justified by both sources. The example uses synthetic weights on the same net-asset basis. 6% versus 4% gives +2 percentage points.
+
+A successful `readHiThinkHoldings` result supplies holdings, coverage and reportPeriodEnd after independent confirmation of the fund, currency and source. Historical rows with unknown publication or denominator cannot support the comparison. Complete snapshots require weights totaling 100% within 0.000001 percentage points. Absence means zero only for a complete side. A partial side leaves absent securities unknown and never supports a full portfolio deviation.

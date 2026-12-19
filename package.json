@@ -23,6 +23,8 @@
     "dist/*.mjs",
     "dist/*.d.mts",
     "examples/fund-observations.v1.json",
+    "examples/research-inputs.mjs",
+    "examples/research.mjs",
     "README.md",
     "README.zh-CN.md",
     "CONNECT.md",

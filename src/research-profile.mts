@@ -1,0 +1,161 @@
+import { FundDataError } from './errors.mts';
+import { fundDay, fundIdentity, type FundIdentity } from './fund-observation.mts';
+
+export type Publication = Readonly<{
+  source: string;
+  revision: string;
+  disclosedOn: string;
+  retrievedAt: string;
+}>;
+
+export function check(ok: unknown): asserts ok {
+  if (!ok) throw new FundDataError('FUND_DATA_INVALID_CONTRACT');
+}
+export function label(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() === value && value.length > 0;
+}
+export function publication(p: Publication) {
+  check(p && label(p.source) && label(p.revision) && fundDay(p.disclosedOn));
+  check(
+    typeof p.retrievedAt === 'string' &&
+      /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(p.retrievedAt) &&
+      fundDay(p.retrievedAt.slice(0, 10)) &&
+      Number.isFinite(Date.parse(p.retrievedAt)) &&
+      Number(p.retrievedAt.slice(11, 13)) < 24
+  );
+}
+export function sameFund(a: FundIdentity, b: FundIdentity) {
+  return a.market === b.market && a.code === b.code && a.shareClass === b.shareClass;
+}
+export function rounded(x: number) {
+  check(Number.isFinite(x));
+  return Number(x.toFixed(10));
+}
+export type Benchmark = Readonly<{
+  text: string;
+  id: string | null;
+  basis: 'price' | 'total-return' | 'net-total-return' | 'composite' | null;
+  currency: string | null;
+}>;
+export type FundProfile = Publication &
+  Readonly<{
+    fund: FundIdentity;
+    currency: string;
+    name: string;
+    parentId: string;
+    listedAs: string | null;
+    targetEtf: FundIdentity | null;
+    inception: string;
+    effectiveOn: string;
+    trackingIndex: string | null;
+    benchmark: Benchmark | null;
+    distribution: string | null;
+    annualPercent: {
+      management: number | null;
+      custody: number | null;
+      salesService: number | null;
+      allIn: number | null;
+    };
+    transactionPercent: { subscription: number | null; redemption: number | null };
+    fx: {
+      hedged: boolean | null;
+      rule: string | null;
+      timeZone: string | null;
+      fixing: string | null;
+      rateType: string | null;
+    } | null;
+  }>;
+export type ProfileQuery = { on: string; knownBy: string } & (
+  { fund: FundIdentity; currency: string } | { name: string }
+);
+
+export function validateProfile(p: FundProfile) {
+  publication(p);
+  fundIdentity(p.fund);
+  if (p.targetEtf !== null) fundIdentity(p.targetEtf);
+  check(label(p.name) && label(p.parentId) && label(p.currency) && /^[A-Z]{3}$/.test(p.currency));
+  check(fundDay(p.inception) && fundDay(p.effectiveOn));
+  for (const field of [p.listedAs, p.trackingIndex, p.distribution])
+    check(field === null || label(field));
+  const b = p.benchmark;
+  if (b !== null) {
+    check(
+      b &&
+        label(b.text) &&
+        (b.id === null || label(b.id)) &&
+        (b.currency === null || (label(b.currency) && /^[A-Z]{3}$/.test(b.currency))) &&
+        (b.basis === null ||
+          ['price', 'total-return', 'net-total-return', 'composite'].includes(b.basis))
+    );
+  }
+  if (p.fx !== null) {
+    check(p.fx && (p.fx.hedged === null || typeof p.fx.hedged === 'boolean'));
+    for (const v of [p.fx.rule, p.fx.timeZone, p.fx.fixing, p.fx.rateType])
+      check(v === null || label(v));
+  }
+  const a = p.annualPercent,
+    t = p.transactionPercent;
+  check(a && t);
+  for (const v of [a.management, a.custody, a.salesService, a.allIn, t.subscription, t.redemption])
+    check(v === null || (Number.isFinite(v) && v >= 0 && v <= 100));
+}
+
+// One immutable disclosure per share/version. Never carry an individual field
+// from a later disclosure into an earlier version.
+export function selectFundProfile(query: ProfileQuery, versions: readonly FundProfile[]) {
+  check(fundDay(query.on) && fundDay(query.knownBy) && query.on <= query.knownBy);
+  if ('fund' in query) {
+    fundIdentity(query.fund);
+    check(!('name' in query) && label(query.currency) && /^[A-Z]{3}$/.test(query.currency));
+  } else check(label(query.name));
+  const groups = new Map<string, FundProfile[]>();
+  let notStarted = false;
+  for (const p of versions) {
+    validateProfile(p);
+    if (p.disclosedOn > query.knownBy) continue;
+    if ('fund' in query && (!sameFund(query.fund, p.fund) || query.currency !== p.currency))
+      continue;
+    if (p.inception > query.on) {
+      if ('fund' in query || p.name === query.name) notStarted = true;
+      continue;
+    }
+    if (p.effectiveOn > query.on) continue;
+    const key = JSON.stringify([fundIdentity(p.fund), p.currency, p.parentId]);
+    const group = groups.get(key) ?? [];
+    group.push(p);
+    groups.set(key, group);
+  }
+  const candidates: FundProfile[] = [];
+  for (const group of groups.values()) {
+    group.sort(
+      (a, b) =>
+        b.effectiveOn.localeCompare(a.effectiveOn) || b.disclosedOn.localeCompare(a.disclosedOn)
+    );
+    const latest = group[0];
+    for (const p of group) {
+      if (p.effectiveOn !== latest.effectiveOn || p.disclosedOn !== latest.disclosedOn) break;
+      if (!('name' in query) || p.name === query.name) candidates.push(p);
+    }
+  }
+  if (!candidates.length)
+    return { status: notStarted ? 'not-incepted' : 'missing', profile: null } as const;
+  if (candidates.length !== 1) return { status: 'ambiguous', profile: null, candidates } as const;
+  const profile = candidates[0],
+    a = profile.annualPercent;
+  const componentPercent =
+    a.management === null || a.custody === null || a.salesService === null
+      ? null
+      : rounded(a.management + a.custody + a.salesService);
+  return {
+    status: 'available',
+    profile,
+    componentPercent,
+    annualPercent: a.allIn ?? componentPercent,
+    feeBasis:
+      a.allIn !== null
+        ? 'reported-all-in'
+        : componentPercent === null
+          ? 'unknown'
+          : 'listed-components'
+  } as const;
+}

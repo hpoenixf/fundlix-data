@@ -37,6 +37,8 @@ try {
     'API.md',
     'MCP.md',
     'CHANGELOG.md',
+    'examples/research-inputs.mjs',
+    'examples/research.mjs',
     'examples/fund-observations.v1.json'
   ];
   for (const module of readdirSync('src').filter((s) => s.endsWith('.mts'))) {
@@ -82,6 +84,23 @@ try {
       encoding: 'utf8',
       env: { PATH: process.env.PATH }
     });
+  const research = JSON.parse(
+    execFileSync(process.execPath, [join(path, 'examples/research.mjs')], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH }
+    })
+  );
+  assert.equal(research.synthetic, true);
+  assert.deepEqual(
+    research.shares.map((row) => row.annualPercent),
+    [0.6, 0.9]
+  );
+  assert.equal(research.annual.differencePoints, 1);
+  assert.equal(research.overseas.benchmarkReturnPercent, 4.5);
+  assert.equal(research.pe.percentile, 75);
+  assert.equal(research.pe.validMonths, 4);
+  assert.equal(research.weights.rows[0].differencePoints, 2);
   const demo = invoke();
   assert.equal(demo.status, 0, demo.stderr);
   assert.equal(JSON.parse(demo.stdout).observation.source.identityEvidence, 'synthetic');

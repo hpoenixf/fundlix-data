@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- Select dated fund profiles and fee versions, compare annual returns against the contract and explain eligible USD-to-CNY conversions.
+- Rank CSI 300 month-end PE with explicit coverage and compare reported ETF positions to the historically effective index file.
+- Include a synthetic offline SDK example verified from the installed tarball.
+
 ## 1.3.0
 
 - Accept Node 25.9.0 within major 25 and test it alongside the existing Node 22, 24 and 26 lanes.
