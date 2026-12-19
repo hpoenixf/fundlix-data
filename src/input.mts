@@ -1,3 +1,4 @@
+import { FundDataError } from './errors.mts';
 export function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -8,7 +9,7 @@ export function exact(input: unknown, names: string[]) {
     Object.keys(input).length !== names.length ||
     !names.every((name) => Object.hasOwn(input, name))
   )
-    throw new Error('FUND_DATA_INVALID_CONTRACT');
+    throw new FundDataError('FUND_DATA_INVALID_CONTRACT');
   return input;
 }
 

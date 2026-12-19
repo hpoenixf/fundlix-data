@@ -1,3 +1,4 @@
+import { FundDataError } from './errors.mts';
 import { exact } from './input.mts';
 
 export type FundIdentity = Readonly<{
@@ -7,7 +8,8 @@ export type FundIdentity = Readonly<{
 }>;
 export type FundMetric =
   'unit-nav' | 'cumulative-nav' | 'adjusted-nav' | 'close' | 'holding-weight';
-type ObservationStatus = 'available' | 'missing' | 'stale' | 'forbidden' | 'not-yet-disclosed';
+export type ObservationStatus =
+  'available' | 'missing' | 'stale' | 'forbidden' | 'not-yet-disclosed';
 const basis = {
   'unit-nav': 'per-share-unadjusted',
   'cumulative-nav': 'cumulative',
@@ -37,7 +39,7 @@ const key = {
 const dateRE = /^\d{4}-\d{2}-\d{2}$/;
 export const decimalPattern = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,12})?$/;
 const bad = () => {
-  throw new Error('FUND_DATA_INVALID_CONTRACT');
+  throw new FundDataError('FUND_DATA_INVALID_CONTRACT');
 };
 export function fundDay(value: unknown): value is string {
   if (typeof value !== 'string' || !dateRE.test(value) || value.startsWith('0000')) return false;
@@ -176,14 +178,32 @@ export function fundQuery(raw: unknown) {
     return bad();
   return { fund, metric: x.metric, on: x.on, knownBy: x.knownBy };
 }
+// Validate each row once. An index is useful for a date range and keeps the single-day
+// and history paths identical on ambiguity, missing dates and publication cutoffs.
+function indexRows(q: FundQuery, rows: unknown, from: string) {
+  if (!Array.isArray(rows) || rows.length > 256) return bad();
+  const byDay = new Map<string, FundObservation>();
+  for (const raw of rows) {
+    const row = fundObservation(raw);
+    if (
+      !sameIdentity(row.fund, q.fund) ||
+      row.metric !== q.metric ||
+      row.observedOn < from ||
+      row.observedOn > q.on
+    )
+      continue;
+    if (byDay.has(row.observedOn)) throw new FundDataError('FUND_DATA_AMBIGUOUS_OBSERVATION');
+    byDay.set(row.observedOn, row);
+  }
+  return byDay;
+}
+
 export function selectFundObservation(query: unknown, rows: unknown) {
   const q = fundQuery(query);
-  if (!Array.isArray(rows) || rows.length > 256) return bad();
-  const matches = rows
-    .map(fundObservation)
-    .filter((x) => sameIdentity(x.fund, q.fund) && x.metric === q.metric && x.observedOn === q.on);
-  if (matches.length > 1) throw new Error('FUND_DATA_AMBIGUOUS_OBSERVATION');
-  const row = matches[0];
+  return resultForDay(q, indexRows(q, rows, q.on).get(q.on));
+}
+
+function resultForDay(q: FundQuery, row: FundObservation | undefined) {
   let status: ObservationStatus = row?.status ?? 'missing';
   let reason:
     | 'no-exact-observation'
@@ -212,3 +232,42 @@ export function selectFundObservation(query: unknown, rows: unknown) {
 export type FundQuery = ReturnType<typeof fundQuery>;
 export type FundObservation = ReturnType<typeof fundObservation>;
 export type FundObservationResult = ReturnType<typeof selectFundObservation>;
+
+/** Inclusive calendar days, ending at query.on. Never carry an older value into a gap. */
+export function selectFundHistory(query: unknown, rows: unknown, from: string) {
+  const q = fundQuery(query);
+  if (q.metric === 'holding-weight') throw new FundDataError('FUND_DATA_UNSUPPORTED_HISTORY');
+  const dayMs = 86_400_000;
+  if (!fundDay(from) || from > q.on || Date.parse(q.on) - Date.parse(from) >= 366 * dayMs)
+    throw new FundDataError('FUND_DATA_INVALID_RANGE');
+  const byDay = indexRows(q, rows, from);
+  const days: FundObservationResult[] = [];
+  let first: FundObservation | undefined;
+  let latestAvailable: FundObservation | null = null;
+  const end = Date.parse(q.on);
+  for (let time = Date.parse(from); time <= end; time += dayMs) {
+    const on = new Date(time).toISOString().slice(0, 10);
+    const row = byDay.get(on);
+    if (row) {
+      first ??= row;
+      if (
+        row.currency !== first.currency ||
+        row.source.provider !== first.source.provider ||
+        row.source.identityEvidence !== first.source.identityEvidence
+      )
+        throw new FundDataError('FUND_DATA_INCONSISTENT_SERIES');
+    }
+    const day = resultForDay({ ...q, on }, row);
+    days.push(day);
+    if (row && day.status === 'available') latestAvailable = row;
+  }
+  return {
+    schemaVersion: 'fundlix-fund-history@1',
+    query: q,
+    from,
+    days,
+    latestAvailable
+  } as const;
+}
+
+export type FundHistory = ReturnType<typeof selectFundHistory>;

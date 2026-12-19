@@ -1,3 +1,4 @@
+import { FundDataError } from './errors.mts';
 import {
   fundQuery,
   selectFundObservation,
@@ -19,32 +20,32 @@ export async function readFund(
   const query = fundQuery(raw);
   Object.freeze(query.fund);
   Object.freeze(query);
-  if (signal?.aborted) throw Error('FUND_DATA_CANCELLED');
+  if (signal?.aborted) throw new FundDataError('FUND_DATA_CANCELLED');
   let rows: Rows;
   if (typeof source === 'function') {
     let cancel: (() => void) | undefined;
     try {
       const aborted = new Promise<never>((_, reject) => {
-        cancel = () => reject(Error('FUND_DATA_CANCELLED'));
+        cancel = () => reject(new FundDataError('FUND_DATA_CANCELLED'));
         signal?.addEventListener('abort', cancel, { once: true });
       });
       const read = new Promise<Rows>((resolve) => resolve(source(query, signal)));
       rows = await Promise.race([aborted, read]);
     } catch {
-      throw Error(signal?.aborted ? 'FUND_DATA_CANCELLED' : 'FUND_DATA_SOURCE_FAILED');
+      throw new FundDataError(signal?.aborted ? 'FUND_DATA_CANCELLED' : 'FUND_DATA_SOURCE_FAILED');
     } finally {
       if (cancel) signal?.removeEventListener('abort', cancel);
     }
   } else {
     rows = source;
   }
-  if (signal?.aborted) throw Error('FUND_DATA_CANCELLED');
+  if (signal?.aborted) throw new FundDataError('FUND_DATA_CANCELLED');
   try {
     return selectFundObservation(query, rows);
   } catch (error) {
-    if (error instanceof Error && error.message === 'FUND_DATA_AMBIGUOUS_OBSERVATION')
-      throw Error('FUND_DATA_AMBIGUOUS_OBSERVATION');
-    throw Error('FUND_DATA_INVALID_CONTRACT');
+    if (error instanceof FundDataError && error.code === 'FUND_DATA_AMBIGUOUS_OBSERVATION')
+      throw new FundDataError('FUND_DATA_AMBIGUOUS_OBSERVATION');
+    throw new FundDataError('FUND_DATA_INVALID_CONTRACT');
   }
 }
 
@@ -62,9 +63,10 @@ function decimal(value: bigint) {
 export function compareFundObservations(raw: unknown, first: Rows, second: Rows, tolerance = '0') {
   const query = fundQuery(raw);
   // A holding comparison also needs a security identifier, absent from this query schema.
-  if (query.metric === 'holding-weight') throw Error('FUND_DATA_UNSUPPORTED_COMPARISON');
+  if (query.metric === 'holding-weight')
+    throw new FundDataError('FUND_DATA_UNSUPPORTED_COMPARISON');
   if (typeof tolerance !== 'string' || !decimalPattern.test(tolerance))
-    throw Error('FUND_DATA_INVALID_TOLERANCE');
+    throw new FundDataError('FUND_DATA_INVALID_TOLERANCE');
   const left = selectFundObservation(query, first);
   const right = selectFundObservation(query, second);
   const a = left.observation;

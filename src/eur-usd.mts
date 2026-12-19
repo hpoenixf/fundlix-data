@@ -1,3 +1,4 @@
+import { FundDataError } from './errors.mts';
 import { fundDay } from './fund-observation.mts';
 
 const ecb = 'EXR.D.USD.EUR.SP00.A';
@@ -29,7 +30,7 @@ function parse(lines: string[], date: string, series: string) {
 
 /** Compare two distribution channels for one ECB fixing, never two independent prices. */
 export async function checkEuroReferenceRate(date: string, fetchImpl: typeof fetch = fetch) {
-  if (!fundDay(date)) throw Error('FUND_DATA_INVALID_DATE');
+  if (!fundDay(date)) throw new FundDataError('FUND_DATA_INVALID_DATE');
   const periods = '?startPeriod=' + date + '&endPeriod=' + date + '&format=';
   async function read(series: string, url: string) {
     const base = { series, url, requestedOn: date };

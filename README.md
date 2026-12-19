@@ -5,7 +5,7 @@
 A read-only TypeScript library for dated fund observations, disclosed holdings, annual revenue and official reference rates. Each result keeps the source, units and observation date where known. No database, agent runtime, model or account is required for the offline demo.
 
 ```sh
-npm install @fundlix/data@0.2.0
+npm install --save-exact @fundlix/data@1.0.0
 npx fundlix-data
 ```
 
@@ -24,6 +24,12 @@ npx fundlix-data --input sample.json --compare rows.json --tolerance 0.0001
 
 The replacement returns 1.2346. The comparison retains both values with a difference of 0.0001. The default tolerance is zero. Only a match exits with code 0 in comparison mode. Missing or late disclosures yield incomplete results. Request-only identities stay unverified. The library never falls back to another provider. Use `compareFundObservations(query, firstRows, secondRows, tolerance)` for the same checks in ESM. Synthetic input remains labeled.
 
+## A dated history
+
+After creating `sample.json`, run `npx fundlix-data --input sample.json --from 2028-02-28`. The 28th is missing. The 29th reports a unit NAV of 1.2345. Use `selectFundHistory(query, rows, from)` from ESM for the same calendar-day results and the most recent available row. The package keeps zeros distinct from gaps and hides values published after a cutoff.
+
+See the [1.x API and error codes](API.md) and [manager disclosure check](https://github.com/hpoenixf/fundlix-data/blob/main/RELEASE.md). Existing 0.2 imports and fixture schemas still work.
+
 ## Build from source
 
 Use Node 22.23.2+, 24.12.0+ or 26.15.1+ within the corresponding major.
@@ -37,7 +43,7 @@ npm run verify:package
 npm pack --ignore-scripts
 mkdir ../fundlix-consumer && cd ../fundlix-consumer
 npm init -y
-npm install --offline --ignore-scripts ../fundlix-data/fundlix-data-0.2.0.tgz
+npm install --offline --ignore-scripts ../fundlix-data/fundlix-data-1.0.0.tgz
 ./node_modules/.bin/fundlix-data
 ```
 

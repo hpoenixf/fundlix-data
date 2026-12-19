@@ -1,3 +1,4 @@
+import { FundDataError } from './errors.mts';
 import {
   asiaDay,
   fundDay,
@@ -22,7 +23,7 @@ function identify({ fund, thscode, currency }: NavOptions) {
     typeof currency !== 'string' ||
     !/^[A-Z]{3}$/.test(currency)
   )
-    throw Error('FUND_DATA_INVALID_NAV_REQUEST');
+    throw new FundDataError('FUND_DATA_INVALID_NAV_REQUEST');
   return { fund: f, thscode, currency };
 }
 
@@ -127,7 +128,7 @@ export async function readHiThinkNavMonth(options: NavOptions & { checkSnapshot?
 export async function readHiThinkUnitNav(options: NavOptions & { on: unknown }) {
   const { fund } = identify(options);
   const { on } = options;
-  if (!fundDay(on)) throw Error('FUND_DATA_INVALID_NAV_REQUEST');
+  if (!fundDay(on)) throw new FundDataError('FUND_DATA_INVALID_NAV_REQUEST');
   const query = { fund, metric: 'unit-nav' as const, on, knownBy: null };
   const result = await readHiThinkNavMonth({ ...options, checkSnapshot: false });
   if (result.status !== 'available' && result.status !== 'missing')

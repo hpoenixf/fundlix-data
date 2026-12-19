@@ -5,7 +5,7 @@
 面向研究的只读数据接口。把数值、指标、来源和日期一并保存：单位净值、累计净值、复权净值和场内收盘价不是一回事。无 Fundlix Runtime、界面、账户、PostgreSQL 或模型依赖。安装后直接运行离线样例，无需申请密钥。
 
 ```sh
-npm install @fundlix/data@0.2.0
+npm install --save-exact @fundlix/data@1.0.0
 npx fundlix-data
 ```
 
@@ -22,6 +22,12 @@ npx fundlix-data --input sample.json --compare rows.json --tolerance 0.0001
 
 换源后读到 1.2346。对照时保留两边数值，差额为 0.0001。容差默认为零，对照命令仅在 match 时返回退出码 0。缺值或披露过晚时保留缺口，仅按请求代码识别的来源标记为 unverified，不会自动改用其他来源。ESM 调用 `compareFundObservations(query, firstRows, secondRows, tolerance)` 使用同一套规则。合成样例会保留 synthetic 标识。
 
+## 按日查询历史记录
+
+导出上面的样例后，运行 `npx fundlix-data --input sample.json --from 2028-02-28`。28 日缺失，29 日单位净值为 1.2345。ESM 接口 `selectFundHistory(query, rows, from)` 从起始日逐日返回到查询日，最多 366 天。`latestAvailable` 单列最近一个可用值，缺失日期保持为空。设置 `knownBy` 后，未披露或披露日期未知的数值都不可见。
+
+1.x 保留 0.2 的包入口和样例格式。捕获 `FundDataError` 后可按 `code` 区分来源失败、取消、日期错误或重复记录。详见 [接口与错误码](API.md) 和 [管理人披露核对记录](https://github.com/hpoenixf/fundlix-data/blob/main/RELEASE.md)。
+
 ## 从源码构建
 
 ```sh
@@ -31,7 +37,7 @@ npm run build
 node --test test/*.test.mjs
 npm pack --ignore-scripts
 # In an empty consumer directory:
-npm install --offline --ignore-scripts /path/to/fundlix-data-0.2.0.tgz
+npm install --offline --ignore-scripts /path/to/fundlix-data-1.0.0.tgz
 ./node_modules/.bin/fundlix-data
 ```
 

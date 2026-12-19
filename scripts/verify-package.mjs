@@ -22,11 +22,16 @@ try {
       encoding: 'utf8'
     })
   );
+  assert.equal(packed.name, '@fundlix/data');
+  assert.equal(packed.version, pkg.version);
+  for (const key of ['dependencies', 'optionalDependencies', 'peerDependencies'])
+    assert.deepEqual(Object.keys(pkg[key] ?? {}), [], key);
   const files = [
     'package.json',
     'LICENSE',
     'README.md',
     'README.zh-CN.md',
+    'API.md',
     'CHANGELOG.md',
     'examples/fund-observations.v1.json'
   ];
@@ -57,6 +62,7 @@ try {
     : process.env;
   execFileSync('npm', install, { cwd: root, env });
   const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
+  assert.deepEqual(Object.keys(lock.packages).sort(), ['', 'node_modules/' + pkg.name]);
   const installed = lock.packages['node_modules/' + pkg.name];
   assert.equal(installed.version, pkg.version);
   assert.equal(installed.integrity, packed.integrity);
@@ -94,21 +100,15 @@ try {
   const denied = invoke('hithink-nav', '--live', '999999.SYN', 'A', '2026-01-01', 'CNY');
   assert.equal(denied.status, 1);
   assert.equal(JSON.parse(denied.stdout).status, 'forbidden');
-  writeFileSync(
-    join(root, 'consumer.mts'),
-    `
- import { readFund, type FundSource, compareFundObservations, type FundComparison } from '@fundlix/data';
- const read: FundSource = async q => { if(q.metric !== 'unit-nav') throw Error('query'); return []; };
- const query = {fund:{market:'SSE',code:'999999',shareClass:null},on:'2026-12-16',knownBy:null,metric:'unit-nav'};
- if((await readFund(query,read)).status !== 'missing') throw Error('missing');
- const comparison: FundComparison = compareFundObservations(query,[],[]);
- if(comparison.status !== 'incomplete') throw Error('comparison');
- import { type FundIdentity, readBankOfCanadaUsdCad,readHiThinkHoldings } from '@fundlix/data';
- const fund:FundIdentity={market:'SSE',code:'999999',shareClass:null};
- if((await readHiThinkHoldings({thscode:fund.code+'.SYN'})).status!=='forbidden')throw Error('missing key');
- if(typeof readBankOfCanadaUsdCad!=='function')throw Error('export');
- `
+  const history = invoke('--input', fixtureFile, '--source', sourceFile, '--from', '2028-02-28');
+  assert.equal(history.status, 0, history.stderr);
+  const { days, latestAvailable } = JSON.parse(history.stdout);
+  assert.deepEqual(
+    days.map((day) => day.status),
+    ['missing', 'available']
   );
+  assert.equal(latestAvailable.value, '1.2346');
+  writeFileSync(join(root, 'consumer.mts'), readFileSync('scripts/consumer.mts'));
   execFileSync(
     process.execPath,
     [

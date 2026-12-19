@@ -1,5 +1,11 @@
 # Changes
 
+## 1.0.0
+
+- Stabilize the root ESM and TypeScript contract and expose typed `FundDataError.code` values. Existing error messages and observation schemas are preserved.
+- Read a calendar range with `selectFundHistory` or `--from`. Preserve gaps, disclosure cutoffs and the last usable observation separately. Reject ambiguous and mixed-source histories.
+- Verify the public types, CLI history, zero dependency tree and error handling from an isolated installation. See [API.md](API.md) for the 1.x compatibility policy.
+
 ## 0.2.0
 
 - Supply a local JSON array or cancellable callback for an exact fund query. No automatic source fallback.
