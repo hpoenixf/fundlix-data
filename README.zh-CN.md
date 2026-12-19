@@ -15,6 +15,10 @@ npm install --save-exact @fundlix/data@1.3.0
 npx fundlix-data
 ```
 
+样例查到的是 2028-02-29 的**合成单位净值 `1.2345`**。请同时核对指标、观察日期和来源：同一份样例中的收盘价不能当作单位净值。这个命令没有访问行情供应商，也没有验证你的商业数据授权。
+
+想从问题出发生成研究报告，用 [Fundlix](https://github.com/hpoenixf/fundlix/blob/main/README.zh-CN.md)；想评已保存的回答，用 [Fundlix Eval](https://github.com/hpoenixf/fundlix-eval/blob/main/README.zh-CN.md)；想核对代码改动的验收证据，用 [Agent 工程工具箱](https://github.com/hpoenixf/agent-engineering-suite/blob/main/README.zh-CN.md)。只查数据不用装另外三个。
+
 ## 查美国利率、CPI 和美股收盘价（1.1）
 
 安装后直接运行。SOFR 和 CPI-U 免 Key。其余命令由宿主按需注入 `FRED_API_KEY`、`TWELVE_DATA_API_KEY`，双源核对还需要 `ALPHA_VANTAGE_API_KEY`。请将行情示例日期换成最近 100 个交易日内已经收盘的一天。
