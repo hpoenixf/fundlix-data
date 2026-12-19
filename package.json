@@ -1,7 +1,7 @@
 {
   "name": "@fundlix/data",
   "version": "0.1.0",
-  "description": "Fundlix Data candidate: source-aware public fund observations",
+  "description": "Source-aware fund observations, disclosed holdings, SEC revenue and official reference rates",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -18,16 +18,29 @@
     "fundlix-data": "./dist/cli.mjs"
   },
   "files": [
-    "dist",
-    "examples",
-    "README.md"
+    "dist/*.mjs",
+    "dist/*.d.mts",
+    "examples/fund-observations.v1.json",
+    "README.md",
+    "README.zh-CN.md",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "verify:package": "npm run build && node scripts/verify-package.mjs",
+    "prepack": "npm run build"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
     "typescript": "5.9.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hpoenixf/fundlix-data.git"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   }
 }
