@@ -1,5 +1,12 @@
 // Compiled in the empty installation directory. Import the public entry point only.
 import {
+  readSofr,
+  readCpiU,
+  readFredDgs10,
+  readUsClose,
+  compareUsCloses,
+  type UsSymbol,
+  type CloseProvider,
   FundDataError,
   type FundDataErrorCode,
   type FundIdentity,
@@ -73,3 +80,15 @@ for (const fn of [
   SecEdgarError
 ])
   if (typeof fn !== 'function') throw Error('missing export');
+
+const symbol: UsSymbol = 'SPY';
+const provider: CloseProvider = 'alphavantage';
+if (
+  (await readUsClose(provider, symbol, query.on)).status !== 'forbidden' ||
+  (await readFredDgs10(query.on)).status !== 'forbidden'
+)
+  throw Error('key gate');
+if ((await compareUsCloses(symbol, query.on)).status !== 'incomplete')
+  throw Error('comparison gate');
+if (typeof readSofr !== 'function' || typeof readCpiU !== 'function')
+  throw Error('public data exports');

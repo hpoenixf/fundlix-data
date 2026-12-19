@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.0
+
+- Include [English](CONNECT.md) and [Chinese](CONNECT.zh-CN.md) setup guides, provider links and ready-to-copy prompts.
+- Read dated DGS10 observations with an optional vintage, SOFR by effective date and monthly CPI-U.
+- Read US unadjusted daily closes from Alpha Vantage or Twelve Data. Compare the exact session with an optional absolute USD tolerance.
+- Keep the offline default, existing 1.x schemas and zero runtime dependencies.
+
 ## 1.0.0
 
 - Stabilize the root ESM and TypeScript contract and expose typed `FundDataError.code` values. Existing error messages and observation schemas are preserved.

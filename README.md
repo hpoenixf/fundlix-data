@@ -2,14 +2,32 @@
 
 [中文指南](README.zh-CN.md) · [Changes](CHANGELOG.md) · [2.0 roadmap](https://github.com/hpoenixf/fundlix/issues/481)
 
+[Connect your first data source · Find API keys · Copy a prompt](CONNECT.md)
+
 A read-only TypeScript library for dated fund observations, disclosed holdings, annual revenue and official reference rates. Each result keeps the source, units and observation date where known. No database, agent runtime, model or account is required for the offline demo.
 
 ```sh
-npm install --save-exact @fundlix/data@1.0.0
+npm install --save-exact @fundlix/data@1.1.0
 npx fundlix-data
 ```
 
 The package has no runtime dependencies. The sample runs offline. Live HiThink NAV reconciliation with the fund manager is still pending.
+
+## US rates, CPI and closing prices (1.1)
+
+The first two reads are public. The other commands need your host to inject `FRED_API_KEY`, `TWELVE_DATA_API_KEY` and, for the comparison, `ALPHA_VANTAGE_API_KEY`. Use a recent completed session within the last 100 trading days. See the [API guide](API.md) for listing and access limits.
+
+```sh
+npx fundlix-data sofr --on 2025-01-02
+npx fundlix-data cpi-u --month 2025-01
+npx fundlix-data fred-dgs10 --live 2025-01-02 --vintage 2025-01-06
+npx fundlix-data us-close --live twelvedata SPY 2026-12-15
+npx fundlix-data compare-us-closes --live SPY 2026-12-15
+```
+
+SOFR uses the effective day. CPI-U is a monthly index. FRED vintage selects a historical data version. The comparison preserves both USD closes and their exact difference. Specify `--tolerance 0.01` only when an absolute difference of up to one cent is acceptable. Missing data and conflicts exit 1. No interpolation or retry occurs.
+
+This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.
 
 ## Use your own data
 
@@ -43,7 +61,7 @@ npm run verify:package
 npm pack --ignore-scripts
 mkdir ../fundlix-consumer && cd ../fundlix-consumer
 npm init -y
-npm install --offline --ignore-scripts ../fundlix-data/fundlix-data-1.0.0.tgz
+npm install --offline --ignore-scripts ../fundlix-data/fundlix-data-1.1.0.tgz
 ./node_modules/.bin/fundlix-data
 ```
 

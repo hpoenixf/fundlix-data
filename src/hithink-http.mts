@@ -1,5 +1,5 @@
 import timers from 'node:timers/promises';
-import { object, parseInput } from './input.mts';
+import { object, boundedBody } from './input.mts';
 
 export type FailureState =
   | 'timeout'
@@ -21,31 +21,6 @@ export type Transport = {
   now?: () => Date;
 };
 
-async function boundedBody(response: Response) {
-  const reader = response.body?.getReader();
-  if (!reader) throw new Error('FUND_DATA_NO_RESPONSE');
-  const chunks: Uint8Array[] = [];
-  let used = 0;
-  try {
-    while (true) {
-      const part = await reader.read();
-      if (part.done) break;
-      used += part.value.byteLength;
-      if (used > 131072) throw new Error('FUND_DATA_RESPONSE_TOO_LARGE');
-      chunks.push(part.value);
-    }
-    const all = new Uint8Array(used);
-    let index = 0;
-    for (const chunk of chunks) {
-      all.set(chunk, index);
-      index += chunk.byteLength;
-    }
-    return parseInput(all);
-  } finally {
-    void reader.cancel().catch(() => {});
-    reader.releaseLock();
-  }
-}
 function classify(status: number, body: unknown): FailureState | undefined {
   const code = object(body) ? body.code : undefined;
   const message = object(body) ? body.message : undefined;

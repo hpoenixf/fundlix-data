@@ -1,0 +1,81 @@
+import { boundedBody, object } from './input.mts';
+import { fundDay } from './fund-observation.mts';
+import { FundDataError } from './errors.mts';
+
+export type ReferenceOptions = {
+  fetchImpl?: (url: string, init: RequestInit) => Promise<Response>;
+  signal?: AbortSignal;
+};
+export type KeyOptions = ReferenceOptions & { apiKey?: string };
+export type ReferenceFailure =
+  | 'forbidden'
+  | 'unavailable'
+  | 'invalid-response'
+  | 'rate-limited'
+  | 'cancelled'
+  | 'timeout'
+  | 'missing';
+export type Parsed =
+  { status: ReferenceFailure; value: null } | { status: 'available'; value: string };
+export function failure(status: ReferenceFailure): Parsed {
+  return { status, value: null };
+}
+export function requireDay(day: string) {
+  if (!fundDay(day)) throw new FundDataError('FUND_DATA_INVALID_DATE');
+}
+export function hasKey(key: unknown): key is string {
+  return typeof key === 'string' && /^[a-zA-Z0-9_-]{1,512}$/.test(key);
+}
+
+export async function referenceGet(
+  url: URL,
+  options: ReferenceOptions,
+  parse: (body: Record<string, unknown>) => Parsed,
+  authorization?: string,
+  parseBadRequest = false
+) {
+  const timeout = AbortSignal.timeout(20000);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (authorization) headers.Authorization = authorization;
+  let received = false;
+  try {
+    signal.throwIfAborted();
+    const response = await (options.fetchImpl ?? fetch)(url.href, {
+      method: 'GET',
+      headers,
+      redirect: 'error',
+      cache: 'no-store',
+      credentials: 'omit',
+      signal
+    });
+    received = true;
+    if (response.status === 400 && parseBadRequest) {
+      const error = await boundedBody(response);
+      if (object(error) && error.status === 'error' && error.code === 400) return parse(error);
+      return failure('unavailable');
+    }
+    if (response.status !== 200) {
+      void response.body?.cancel().catch(() => {});
+      if (response.status === 429) return failure('rate-limited');
+      return failure([401, 403].includes(response.status) ? 'forbidden' : 'unavailable');
+    }
+    const body = await boundedBody(response);
+    signal.throwIfAborted();
+    if (!object(body)) return failure('invalid-response');
+    return parse(body);
+  } catch {
+    if (options.signal?.aborted) return failure('cancelled');
+    if (timeout.aborted) return failure('timeout');
+    return failure(received ? 'invalid-response' : 'unavailable');
+  }
+}
+export function dated(on: string, result: Parsed) {
+  const read = result.status === 'available' || result.status === 'missing';
+  return {
+    ...result,
+    requestedOn: on,
+    observedOn: result.status === 'available' ? on : null,
+    retrievedAt: read ? new Date().toISOString() : null
+  };
+}

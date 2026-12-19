@@ -1,0 +1,112 @@
+# Connect a data source and find its API key
+
+[中文指南](CONNECT.zh-CN.md) · [Package overview](README.md) · [API reference](API.md)
+
+Start with the question. SOFR, CPI-U and exchange rates work without an account. A single US closing price needs one market data provider. Comparing two quotes requires both providers.
+
+## Copy this prompt into Codex or Claude Code
+
+Replace the first line with your question. Keep secrets out of the conversation.
+
+```text
+Check the US ten-year Treasury yield for 2025-01-02 using the data vintage available on 2025-01-06.
+
+Help me run this one read-only task with @fundlix/data 1.1.0.
+Check Node and the installed version. If absent, install that exact version in a fresh temporary directory.
+Run the offline sample and --help. Read CONNECT.md in the installed package.
+Identify the source, required rights and any keyless option. Check only whether the required variables are set.
+If missing, give me the official link, the menu path and the variable name.
+Let me sign in, accept terms and configure my own secret store or private terminal.
+Never ask for a key in chat or display secrets, environment dumps, request URLs, headers or raw payloads.
+Do not enroll in paid plans, enable trading, or forward licensed data to a model or third party.
+If you cannot inherit my environment, give me the exact command to run in the same terminal.
+Once authorized, run only the requested check once. Distinguish installation, credential presence,
+live access and whether the observation answers the question. Report permitted status, source,
+observation date, vintage, units and retrieval time. Never fill gaps with zero or another date.
+```
+
+For two sources, replace the first line with this request.
+
+```text
+Check SPY's unadjusted USD closing price for the most recent completed New York trading day.
+Confirm the date first. Use Alpha Vantage and Twelve Data once each, with zero tolerance.
+Preserve the exact difference. If either side is missing, report incomplete.
+```
+
+## 1. Try a public observation
+
+Use Node.js 24.24.0 in an empty directory. Skip initialization in an existing project.
+
+```sh
+node --version
+npm init -y
+npm install --save-exact @fundlix/data@1.1.0
+npx fundlix-data
+npx fundlix-data --help
+npx fundlix-data sofr --on 2025-01-02
+```
+
+The offline result contains `synthetic`. Only the last command contacts the New York Fed. Check for `available`, series `SOFR` and the requested effective date in `observedOn`. For a monthly CPI-U index, try `npx fundlix-data cpi-u --month 2025-01` within the public rolling window. For exchange rates try `npx fundlix-data boc-usd-cad --on 2025-01-02`.
+
+## 2. Find the right credential
+
+| Task | Official sign-in and navigation | Host variable |
+|---|---|---|
+| US ten-year yield | [FRED API Keys](https://fredaccount.stlouisfed.org/apikeys) → sign in, optionally with Google → check the application descriptions. Select **Request API Key** for a new application, describe the use accurately and review the [terms](https://fred.stlouisfed.org/docs/api/terms_of_use.html). Find your application in the list. Use a distinct key per application. | `FRED_API_KEY` |
+| Recent US daily prices | [Alpha Vantage free key](https://www.alphavantage.co/support/#api-key) → choose your actual role, enter your project or organization and email → **Get Free API Key**. Save the key from the confirmation before closing the page. Contact support to recover an existing key. | `ALPHA_VANTAGE_API_KEY` |
+| A specific US close | [Register with Twelve Data](https://twelvedata.com/register), optionally with Google → [API keys](https://twelvedata.com/account/api-keys) → **Secret key** → **Reveal**. Store it securely, then select **Hide key**. Check plan coverage and credits. | `TWELVE_DATA_API_KEY` |
+| Chinese OTC fund NAV or disclosed holdings | [HiThink](https://fuyao.aicubes.cn/admin/) → sign in with your HiThink account. For QR login use the 同花顺 app. Check 已创建 API Key first. If necessary choose 创建 API Key, give it a name such as fundlix-personal and issue the key. Do not substitute a Wencai credential. | `HITHINK_FINANCE_API_KEY` |
+| Wind listed fund close | [Wind AI Financial Market](https://aifinmarket.wind.com.cn/#/user/overview) → sign in → return to the account overview for the API key. Check fund MCP access. Use the [separate Fundlix host command](https://github.com/hpoenixf/fundlix/blob/main/docs/wind-fund-mcp.md). The standalone CLI has no Wind command. | `WIND_API_KEY` in the host only |
+
+Example FRED description, if accurate for your use.
+
+> Personal research with Fundlix. I will check historical US Treasury yields, retain observation dates and cite the source. No public redistribution.
+
+[SEC EDGAR](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) requires a contact instead of a key. Set `FUNDLIX_SEC_USER_AGENT` to your application name, a space and your approved contact email. The SEC receives that information. Run `npx fundlix-data sec-edgar --issuer AAPL --period-end 2025-09-27`.
+
+## 3. Run from the terminal that holds the key
+
+In macOS or Linux Bash or Zsh, run the following lines one at a time. When read waits for input, paste the key and press Enter. Input is hidden. Keep the key out of commands and history.
+
+```sh
+set +x
+printf 'FRED API Key > '
+IFS= read -rs FRED_API_KEY
+printf '\n'
+export FRED_API_KEY
+```
+
+```sh
+node -e "console.log(process.env.FRED_API_KEY?.trim() ? 'configured' : 'missing')"
+./node_modules/.bin/fundlix-data fred-dgs10 --live 2025-01-02 --vintage 2025-01-06
+unset FRED_API_KEY
+```
+
+For another source substitute its variable and command. Set both market variables in the same terminal before comparing. The CLI reads process variables and does not auto-load .env. An existing editor, agent or remote process cannot inherit a later export from another shell.
+
+For a server, keep separate secrets in OpenBao or your existing manager. Give the runtime read access to the required paths only. Inject the corresponding variables into the child process on the execution host. The CLI does not log in to OpenBao. Never pass an administrator token to the package. Disable URL logging for FRED and Alpha Vantage, which use query credentials. Twelve Data uses an authorization header. Revoke and replace exposed keys at the issuer.
+
+## 4. Verify one query
+
+Replace the example date with a completed session within the most recent 100 trading days. Choose one command. The comparison already calls both sources.
+
+```sh
+./node_modules/.bin/fundlix-data us-close --live alphavantage SPY 2026-12-15
+./node_modules/.bin/fundlix-data us-close --live twelvedata SPY 2026-12-15
+./node_modules/.bin/fundlix-data compare-us-closes --live SPY 2026-12-15
+```
+
+For HiThink use `./node_modules/.bin/fundlix-data hithink-month --live VERIFIED_THSCODE A CNY`. Verify the full identifier including suffix, share class and currency with the manager first. An exchange close cannot substitute for unit NAV.
+
+| Result | What to check |
+|---|---|
+| `available` | Check the symbol, date, unit and source. FRED vintage is the version date. SOFR uses the effective day. CPI-U is an index. |
+| `forbidden` | Verify the variable in the executing shell, then your account and endpoint permissions. A missing key can produce this result. |
+| `missing` or `incomplete` | Check trading dates, coverage window and each side. Both keys must exist before a comparison starts. |
+| `conflict` | Check the price basis, precision and difference. Apply an absolute USD tolerance only if agreed in advance. |
+| `rate-limited` or `daily-limited` | Wait for quota recovery. Avoid repeated calls. |
+| `timeout`, `unavailable` or `invalid-response` | Check network access from the execution host and provider status. Share sanitized status codes only. |
+
+[Public API](API.md) · [Data rights and retention](PROVIDERS.md)
+
+This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.

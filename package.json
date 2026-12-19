@@ -1,6 +1,6 @@
 {
   "name": "@fundlix/data",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Source-aware fund observations, disclosed holdings, SEC revenue and official reference rates",
   "private": false,
   "type": "module",
@@ -24,6 +24,9 @@
     "examples/fund-observations.v1.json",
     "README.md",
     "README.zh-CN.md",
+    "CONNECT.md",
+    "CONNECT.zh-CN.md",
+    "PROVIDERS.md",
     "API.md",
     "CHANGELOG.md"
   ],
