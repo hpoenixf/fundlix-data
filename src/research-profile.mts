@@ -27,12 +27,17 @@ export function publication(p: Publication) {
 export function sameFund(a: FundIdentity, b: FundIdentity) {
   return a.market === b.market && a.code === b.code && a.shareClass === b.shareClass;
 }
-export function rounded(x: number) {
-  check(Number.isFinite(x));
-  return Number(x.toFixed(10));
-}
 export type Benchmark = Readonly<{
   text: string;
+  components?: readonly {
+    id: string;
+    weightPercent: number | null;
+    effectiveOn: string;
+    through: string | null;
+  }[];
+  originalCurrency?: string | null;
+  alreadyConverted?: boolean | null;
+  hedgeDisclosure?: string | null;
   id: string | null;
   basis: 'price' | 'total-return' | 'net-total-return' | 'composite' | null;
   currency: string | null;
@@ -79,6 +84,21 @@ export function validateProfile(p: FundProfile) {
     check(field === null || label(field));
   const b = p.benchmark;
   if (b !== null) {
+    check(b);
+    if (b.originalCurrency != null) check(/^[A-Z]{3}$/.test(b.originalCurrency));
+    if (b.alreadyConverted != null) check(typeof b.alreadyConverted === 'boolean');
+    if (b.hedgeDisclosure != null) check(label(b.hedgeDisclosure));
+    if (b.components !== undefined) {
+      check(b.basis === 'composite' && Array.isArray(b.components));
+      for (const c of b.components)
+        check(
+          label(c.id) &&
+            fundDay(c.effectiveOn) &&
+            (c.through === null || (fundDay(c.through) && c.through >= c.effectiveOn)) &&
+            (c.weightPercent === null ||
+              (Number.isFinite(c.weightPercent) && c.weightPercent >= 0 && c.weightPercent <= 100))
+        );
+    }
     check(
       b &&
         label(b.text) &&
@@ -140,22 +160,5 @@ export function selectFundProfile(query: ProfileQuery, versions: readonly FundPr
   if (!candidates.length)
     return { status: notStarted ? 'not-incepted' : 'missing', profile: null } as const;
   if (candidates.length !== 1) return { status: 'ambiguous', profile: null, candidates } as const;
-  const profile = candidates[0],
-    a = profile.annualPercent;
-  const componentPercent =
-    a.management === null || a.custody === null || a.salesService === null
-      ? null
-      : rounded(a.management + a.custody + a.salesService);
-  return {
-    status: 'available',
-    profile,
-    componentPercent,
-    annualPercent: a.allIn ?? componentPercent,
-    feeBasis:
-      a.allIn !== null
-        ? 'reported-all-in'
-        : componentPercent === null
-          ? 'unknown'
-          : 'listed-components'
-  } as const;
+  return { status: 'available', profile: candidates[0] } as const;
 }

@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- Select dated fund profiles and fee versions, compare annual returns against the contract and explain eligible USD-to-CNY conversions.
-- Rank CSI 300 month-end PE with explicit coverage and compare reported ETF positions to the historically effective index file.
-- Include a synthetic offline SDK example verified from the installed tarball.
+- Select dated fund profiles, original NAV and event records, benchmark levels, raw FX quotes, monthly CSI 300 PE and historical constituent files.
+- Map host-provided Wind closes and read versioned exchange calendars and publication records.
+- Query China CPI, household spending and wage tables by source dimensions. Include an offline SDK example verified from the installed package.
 
 ## 1.3.0
 

@@ -110,6 +110,6 @@ The ESM function `readHiThinkNavMonth` also accepts `checkSnapshot: true` to mak
 
 See the [dated manager disclosure checks](README.zh-CN.md#来源核对记录) for feeder classes, their target ETF, QDII valuation dates and two reported weights. These historical checks do not verify vendor access. See the [1.3.0 API](API.md#readers-added-in-130) and [provider decisions](PROVIDERS.md) for optional snapshot checks, adjusted ETF history, Alpaca and Yahoo Finance.
 
-## Reproduce five local research examples
+## Inspect versioned research inputs
 
-After building this checkout, run `node examples/research.mjs` for a [synthetic, offline walkthrough](examples/research-inputs.mjs). Compare share-class fees and annual returns, separate asset and currency effects, rank month-end CSI 300 PE and check weights before an index rebalance. The [SDK guide](API.md#local-research-from-versioned-disclosures) explains the required evidence, cutoffs and coverage limits. These examples use no credentials or live market data.
+After building this checkout, run `node examples/research.mjs` to inspect [synthetic local records](examples/research-inputs.mjs). The [SDK guide](API.md#local-research-from-versioned-disclosures) covers share terms, original NAV and benchmark histories, FX quotes, index files, Wind close projections, calendars and Chinese public statistics. The output keeps publication and effective dates, revisions and gaps separate. No provider account is needed for this walkthrough.

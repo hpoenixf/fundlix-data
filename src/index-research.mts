@@ -1,16 +1,14 @@
-import { fundDay, fundIdentity, type FundIdentity } from './fund-observation.mts';
+import { fundDay } from './fund-observation.mts';
 import {
   check,
   label,
   publication,
-  rounded,
-  sameFund,
   validateProfile,
   type FundProfile,
   type Publication
 } from './research-profile.mts';
-import type { readHiThinkHoldings } from './hithink-holdings.mts';
-
+import { vintage } from './disclosures.mts';
+import { readMarketCalendar, type MarketSession } from './market-calendar.mts';
 export type MonthEndPE = Publication & {
   index: '000300.SH';
   metric: 'PE-TTM';
@@ -19,216 +17,143 @@ export type MonthEndPE = Publication & {
   lossTreatment: string | null;
   value: number | null;
 };
-export type ValuationRequest = {
+export function readCsi300PE({
+  knownBy,
+  months = 60,
+  calendar,
+  observations
+}: {
   knownBy: string;
   months?: number;
-  calendar: Publication & { lastTradingDays: readonly string[] };
+  calendar: readonly MarketSession[];
   observations: readonly MonthEndPE[];
-};
-
-export function rankCsi300PE({ knownBy, months = 60, calendar, observations }: ValuationRequest) {
-  check(fundDay(knownBy) && Number.isInteger(months) && months >= 1 && months <= 60);
-  publication(calendar);
-  const last = new Map<string, string>();
-  for (const day of calendar.lastTradingDays) {
-    check(fundDay(day) && !last.has(day.slice(0, 7)));
-    last.set(day.slice(0, 7), day);
-  }
+}) {
+  check(
+    fundDay(knownBy) &&
+      Number(knownBy.slice(0, 4)) > 5 &&
+      Number.isInteger(months) &&
+      months > 0 &&
+      months <= 60
+  );
+  const end = new Date(knownBy.slice(0, 7) + '-01T00:00:00Z');
+  const start = new Date(end);
+  start.setUTCMonth(start.getUTCMonth() - months);
+  const sessions = readMarketCalendar(
+    {
+      market: 'SSE',
+      from: start.toISOString().slice(0, 10),
+      through: new Date(+end - 86400000).toISOString().slice(0, 10),
+      knownAt: knownBy + 'T23:59:59.999+08:00'
+    },
+    calendar
+  );
   const byDay = new Map<string, MonthEndPE[]>();
-  for (const row of observations) {
-    publication(row);
-    check(row.index === '000300.SH' && row.metric === 'PE-TTM' && fundDay(row.observedOn));
-    if (row.disclosedOn > knownBy || row.observedOn > knownBy) continue;
-    check(row.disclosedOn >= row.observedOn);
-    const rows = byDay.get(row.observedOn) ?? [];
-    rows.push(row);
-    byDay.set(row.observedOn, rows);
+  for (const r of observations) {
+    check(
+      r.index === '000300.SH' &&
+        r.metric === 'PE-TTM' &&
+        fundDay(r.observedOn) &&
+        r.observedOn <= r.disclosedOn
+    );
+    check(
+      (r.aggregation === null || label(r.aggregation)) &&
+        (r.lossTreatment === null || label(r.lossTreatment)) &&
+        (r.value === null || Number.isFinite(r.value))
+    );
+    const group = byDay.get(r.observedOn) ?? [];
+    group.push(r);
+    byDay.set(r.observedOn, group);
   }
-  const anchor = new Date(knownBy.slice(0, 7) + '-01T00:00:00Z');
-  check(anchor.getUTCFullYear() > 5);
-  const window = Array.from({ length: months }, (_, i) => {
-    const d = new Date(anchor);
-    d.setUTCMonth(d.getUTCMonth() - months + i);
-    const month = d.toISOString().slice(0, 7);
-    const day = calendar.disclosedOn <= knownBy ? (last.get(month) ?? null) : null;
-    const rows = day ? (byDay.get(day) ?? []) : [];
-    const row = rows.length === 1 ? rows[0] : null;
-    let reason: string | null = null;
-    if (!day) reason = 'calendar-missing';
-    else if (!rows.length) reason = 'month-end-missing';
-    else if (!row) reason = 'ambiguous-month-end';
-    else if (!label(row.aggregation) || !label(row.lossTreatment)) reason = 'unknown-method';
-    else if (row.value === null || !Number.isFinite(row.value) || row.value <= 0)
-      reason = 'invalid-pe';
-    return { month, day, row, reason };
+  const monthEnds = new Map<string, (typeof sessions)[number] | null>();
+  for (const s of sessions) {
+    const month = s.day.slice(0, 7);
+    if (!monthEnds.has(month)) monthEnds.set(month, null);
+    if (s.status !== 'closed') monthEnds.set(month, s.session ? s : null);
+  }
+  const evidence = Array.from(monthEnds, ([month, day]) => {
+    const selected = vintage(day ? (byDay.get(day.day) ?? []) : [], knownBy);
+    return {
+      month,
+      session: day?.session ?? null,
+      ...selected,
+      status: !day ? 'unknown-calendar' : selected.row?.value === null ? 'missing' : selected.status
+    };
   });
-  const current = window[months - 1];
-  // When the current observation is absent, describe historical coverage only.
-  const method = window
-    .slice()
-    .reverse()
-    .find((x) => !x.reason)?.row;
-  // A change followed by a return to the old method still starts a new series.
-  let changed = false;
-  const evidence = window
-    .reverse()
-    .map((item) => {
-      const row = item.row;
-      if (
-        row &&
-        method &&
-        (row.aggregation !== method.aggregation || row.lossTreatment !== method.lossTreatment)
-      )
-        changed = true;
-      if (!item.reason && changed) return { ...item, reason: 'method-changed' };
-      return item;
-    })
-    .reverse();
-  const usable = evidence.filter((x) => !x.reason);
-  const value = current.reason === null ? current.row!.value : null;
-  const count = value === null ? null : usable.filter((x) => x.row!.value! <= value).length;
+  const groups = new Map<string, string[]>();
+  for (const e of evidence) {
+    if (e.status !== 'available' || !e.row) continue;
+    const r = e.row;
+    const key = JSON.stringify([r.source, r.revision, r.aggregation, r.lossTreatment]);
+    const list = groups.get(key) ?? [];
+    list.push(e.month);
+    groups.set(key, list);
+  }
   return {
-    index: '000300.SH',
-    metric: 'PE-TTM',
     knownBy,
-    calendarSource: calendar.source,
-    calendarRevision: calendar.revision,
-    calendarDisclosedOn: calendar.disclosedOn,
-    calendarRetrievedAt: calendar.retrievedAt,
     months,
     evidence,
-    currentValue: value,
-    validMonths: usable.length,
-    completeFiveYears: usable.length === 60,
-    currentIncluded: value !== null,
-    method: 'inclusive-less-or-equal',
-    countAtOrBelow: count,
-    percentile: count === null ? null : rounded((count * 100) / usable.length)
-  } as const;
+    coveredMonths: evidence.filter((e) => e.status === 'available').length,
+    groups: Array.from(groups.values())
+  };
 }
-
-type Position = Pick<
-  Extract<
-    Awaited<ReturnType<typeof readHiThinkHoldings>>,
-    { status: 'available' }
-  >['holdings'][number],
-  'security' | 'weightPercent' | 'disclosedOn' | 'modifiedOn'
-> & { name?: string; denominator: string | null };
-export type PortfolioDisclosure = Publication & {
-  fund: FundIdentity;
-  currency: string;
-  reportPeriodEnd: string;
-  coverage: 'complete' | 'top-holdings' | 'reported-subset';
-  holdings: readonly Position[];
-};
 export type IndexWeights = Publication & {
   index: string;
   effectiveOn: string;
   through: string;
-  denominator: string;
-  complete: boolean;
-  holdings: readonly { security: string; name?: string; weightPercent: number }[];
+  denominator: string | null;
+  coverage: 'complete' | 'top-ten' | 'unknown';
+  unit: 'percent' | 'fraction';
+  holdings: readonly { security: string; market: string; name: string; weight: number | null }[];
 };
-export type WeightRequest = {
-  profile: FundProfile;
-  on: string;
-  knownBy: string;
-  portfolio: PortfolioDisclosure;
-  versions: readonly IndexWeights[];
-};
-
-function weights(
-  rows: readonly { security: string; weightPercent: number | null }[],
-  complete: boolean
+export function readIndexWeights(
+  query: { profile: FundProfile; on: string; knownBy: string },
+  versions: readonly IndexWeights[]
 ) {
-  const ids = new Set<string>();
-  let sum = 0;
-  for (const { security, weightPercent: w } of rows) {
-    check(
-      label(security) && /^[A-Z0-9][A-Z0-9.-]*\.[A-Z]{2,6}$/.test(security) && !ids.has(security)
-    );
-    ids.add(security);
-    check(w === null ? !complete : Number.isFinite(w) && w >= 0 && w <= 100);
-    sum += w ?? 0;
-  }
-  check(sum <= 100.000001 && (!complete || Math.abs(sum - 100) <= 0.000001));
-}
-
-export function compareIndexWeights({ profile, on, knownBy, portfolio, versions }: WeightRequest) {
-  const stop = (reason: string) => ({ status: 'incomparable', reason, rows: null }) as const;
-  validateProfile(profile);
-  publication(portfolio);
-  fundIdentity(portfolio.fund);
+  const { profile, on, knownBy } = query;
   check(fundDay(on) && fundDay(knownBy) && on <= knownBy);
-  if (
-    !profile.trackingIndex ||
-    !sameFund(profile.fund, portfolio.fund) ||
-    profile.currency !== portfolio.currency
-  )
-    return stop('tracking-identity-mismatch');
-  if (profile.effectiveOn > on || profile.inception > on || profile.disclosedOn > knownBy)
-    return stop('profile-unavailable');
-  if (portfolio.reportPeriodEnd !== on) return stop('period-mismatch');
-  if (portfolio.disclosedOn > knownBy || portfolio.disclosedOn < on)
-    return stop('disclosure-mismatch');
-  check(['complete', 'top-holdings', 'reported-subset'].includes(portfolio.coverage));
-  const complete = portfolio.coverage === 'complete';
-  weights(portfolio.holdings, complete);
-  const eligible = versions
-    .filter((v) => {
-      publication(v);
-      check(fundDay(v.effectiveOn) && fundDay(v.through) && v.effectiveOn <= v.through);
-      return v.index === profile.trackingIndex && v.disclosedOn <= knownBy && v.effectiveOn <= on;
-    })
-    .sort(
-      (a, b) =>
-        b.effectiveOn.localeCompare(a.effectiveOn) || b.disclosedOn.localeCompare(a.disclosedOn)
-    );
-  const index = eligible[0];
-  if (!index || index.through < on) return stop('historical-index-missing');
-  if (
-    eligible[1]?.effectiveOn === index.effectiveOn &&
-    eligible[1].disclosedOn === index.disclosedOn
-  )
-    return stop('ambiguous-index');
-  if (!index.holdings.length || !portfolio.holdings.length) return stop('empty-holdings');
-  check(typeof index.complete === 'boolean' && label(index.denominator));
-  check(index.holdings.every((row) => row.weightPercent !== null));
-  weights(index.holdings, index.complete);
-  for (const row of portfolio.holdings) {
-    if (
-      !fundDay(row.disclosedOn) ||
-      row.disclosedOn > knownBy ||
-      row.disclosedOn < on ||
-      (row.modifiedOn !== null &&
-        (!fundDay(row.modifiedOn) || row.modifiedOn > knownBy || row.modifiedOn < on))
-    )
-      return stop('disclosure-mismatch');
-    if (row.denominator !== index.denominator) return stop('denominator-mismatch');
-  }
-  const fundMap = new Map(portfolio.holdings.map((r) => [r.security, r]));
-  const indexMap = new Map(index.holdings.map((r) => [r.security, r]));
-  const rows = Array.from(new Set([...fundMap.keys(), ...indexMap.keys()]), (security) => {
-    const f = fundMap.get(security),
-      b = indexMap.get(security);
-    const fundPercent = f ? f.weightPercent : complete ? 0 : null;
-    const indexPercent = b ? b.weightPercent : index.complete ? 0 : null;
-    return {
-      security,
-      fundPercent,
-      indexPercent,
-      differencePoints:
-        fundPercent === null || indexPercent === null ? null : rounded(fundPercent - indexPercent)
-    };
+  validateProfile(profile);
+  check(
+    profile.disclosedOn <= knownBy &&
+      profile.inception <= on &&
+      profile.effectiveOn <= on &&
+      label(profile.trackingIndex)
+  );
+  const eligible = versions.filter((v) => {
+    if (v.index !== profile.trackingIndex) return false;
+    publication(v);
+    check(fundDay(v.effectiveOn) && fundDay(v.through) && v.effectiveOn <= v.through);
+    return v.disclosedOn <= knownBy && v.effectiveOn <= on;
   });
-  return {
-    status: 'available',
-    on,
-    knownBy,
-    profile,
-    portfolio,
-    index,
-    rows,
-    fullCoverage: complete && index.complete
-  } as const;
+  for (const v of eligible) {
+    check(
+      ['complete', 'top-ten', 'unknown'].includes(v.coverage) &&
+        (v.unit === 'percent' || v.unit === 'fraction')
+    );
+    check(v.denominator === null || label(v.denominator));
+    const ids = new Set();
+    for (const r of v.holdings) {
+      check(
+        label(r.market) &&
+          label(r.name) &&
+          label(r.security) &&
+          r.security.endsWith('.' + r.market) &&
+          !ids.has(r.security)
+      );
+      ids.add(r.security);
+      check(
+        r.weight === null ||
+          (Number.isFinite(r.weight) &&
+            r.weight >= 0 &&
+            r.weight <= (v.unit === 'percent' ? 100 : 1))
+      );
+    }
+  }
+  eligible.sort((a, b) => b.effectiveOn.localeCompare(a.effectiveOn));
+  const latest = vintage(
+    eligible.filter((v) => v.effectiveOn === eligible[0].effectiveOn),
+    knownBy
+  );
+  if (latest.row && latest.row.through < on)
+    return { status: 'missing', row: null, history: latest.history } as const;
+  return latest;
 }

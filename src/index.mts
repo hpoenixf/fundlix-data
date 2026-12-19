@@ -51,16 +51,30 @@ export {
   type Benchmark
 } from './research-profile.mts';
 export {
-  compareAnnualReturns,
-  type AnnualComparison,
-  type SeriesFx
-} from './annual-comparison.mts';
+  readFundSeries,
+  readFxSeries,
+  type FundRecord,
+  type BenchmarkLevel,
+  type FxRecord
+} from './disclosures.mts';
 export {
-  rankCsi300PE,
-  compareIndexWeights,
-  type ValuationRequest,
+  readCsi300PE,
+  readIndexWeights,
   type MonthEndPE,
-  type PortfolioDisclosure,
-  type IndexWeights,
-  type WeightRequest
+  type IndexWeights
 } from './index-research.mts';
+export {
+  readMarketCalendar,
+  readNavDisclosures,
+  type MarketSession,
+  type NavDisclosure
+} from './market-calendar.mts';
+export { mapWindCloses, type WindCloseProjection } from './wind-projection.mts';
+export {
+  readChinaCpi,
+  readConsumption,
+  readWage,
+  type ChinaCpi,
+  type Consumption,
+  type Wage
+} from './china-statistics.mts';

@@ -1,9 +1,9 @@
 // Compiled in the empty installation directory. Import the public entry point only.
 import {
   selectFundProfile,
-  compareAnnualReturns,
-  compareIndexWeights,
-  rankCsi300PE,
+  readFundSeries,
+  readIndexWeights,
+  readCsi300PE,
   readAlpacaClose,
   readHiThinkAdjustedCloses,
   readSofr,
@@ -111,5 +111,5 @@ if (adjusted.status !== 'forbidden' || adjusted.unadjustedComparison !== 'incomp
 
 const noProfile = selectFundProfile({ fund, currency: 'CNY', on: query.on, knownBy: query.on }, []);
 if (noProfile.status !== 'missing') throw Error('profile lookup');
-for (const reader of [compareAnnualReturns, compareIndexWeights, rankCsi300PE])
+for (const reader of [readFundSeries, readIndexWeights, readCsi300PE])
   if (typeof reader !== 'function') throw Error('research exports');
