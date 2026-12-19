@@ -35,7 +35,7 @@ const key = {
   source: ['provider', 'reference', 'identityEvidence']
 };
 const dateRE = /^\d{4}-\d{2}-\d{2}$/;
-const moneyRE = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,12})?$/;
+export const decimalPattern = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,12})?$/;
 const bad = () => {
   throw new Error('FUND_DATA_INVALID_CONTRACT');
 };
@@ -99,7 +99,11 @@ function source(raw: unknown) {
     !text(s.reference, 250)
   )
     return bad();
-  return { provider: s.provider, reference: s.reference, identityEvidence: s.identityEvidence };
+  return {
+    provider: s.provider,
+    reference: s.reference,
+    identityEvidence: s.identityEvidence
+  } as const;
 }
 export function fundObservation(raw: unknown) {
   const x = exact(raw, key.row);
@@ -122,7 +126,7 @@ export function fundObservation(raw: unknown) {
       status !== 'missing' &&
       status !== 'forbidden') ||
     (status === 'available'
-      ? typeof x.value !== 'string' || !moneyRE.test(x.value)
+      ? typeof x.value !== 'string' || !decimalPattern.test(x.value)
       : x.value !== null)
   )
     return bad();
@@ -197,7 +201,7 @@ export function selectFundObservation(query: unknown, rows: unknown) {
     reason = row.disclosedOn === null ? 'publication-unknown' : 'publication-after-cutoff';
   }
   return {
-    schemaVersion: 'fundlix-fund-observation-result@1',
+    schemaVersion: 'fundlix-fund-observation-result@1' as const,
     query: q,
     status,
     reason,

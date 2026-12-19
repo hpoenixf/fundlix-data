@@ -1,19 +1,57 @@
 #!/usr/bin/env node
 import { checkEuroReferenceRate } from './eur-usd.mts';
 import { readBankOfCanadaUsdCad } from './boc-fx.mts';
-import { readFileSync } from 'node:fs';
+import { closeSync, openSync, readSync } from 'node:fs';
 import { exact, parseInput } from './input.mts';
-import { selectFundObservation } from './fund-observation.mts';
+import { readFund, compareFundObservations } from './fund-source.mts';
+import { readHiThinkHoldings } from './hithink-holdings.mts';
 import { readHiThinkUnitNav, readHiThinkNavMonth } from './hithink-nav.mts';
 import { createSecEdgarReader, SecEdgarError } from './sec-edgar-annual-revenue.mts';
 
+function localJson(file: string | URL) {
+  const fd = file === '-' ? 0 : openSync(file, 'r');
+  try {
+    const buffer = Buffer.alloc(131073);
+    let length = 0;
+    while (length < buffer.length) {
+      const n = readSync(fd, buffer, length, buffer.length - length, null);
+      if (!n) break;
+      length += n;
+    }
+    return parseInput(buffer.subarray(0, length));
+  } finally {
+    if (fd !== 0) closeSync(fd);
+  }
+}
+
+const sample = new URL('../examples/fund-observations.v1.json', import.meta.url);
 const args = process.argv.slice(2);
 try {
   if (args.length === 1 && args[0] === '--help')
     console.log(
-      'Usage: fundlix-data [--input FILE|-] (local)\n       fundlix-data hithink-month --live VERIFIED_THSCODE SHARE_CLASS CURRENCY\n       fundlix-data hithink-nav --live VERIFIED_THSCODE SHARE_CLASS DATE CURRENCY (requires authorized Key)\n       fundlix-data sec-edgar --issuer AAPL --period-end YYYY-MM-DD (SEC contact, no Key)\n       fundlix-data boc-usd-cad --on YYYY-MM-DD (public, no Key)\n       fundlix-data check-eur-usd --on YYYY-MM-DD (ECB and Bundesbank)'
+      'Usage: fundlix-data [--input FILE|-] (local)\n       fundlix-data --example (print editable JSON)\n       fundlix-data hithink-holdings --live VERIFIED_THSCODE [stock|bond REPORT_TYPE END_DATE] [--known-by DATE]\n       fundlix-data --input FILE --source ROWS.json|-\n       fundlix-data --input FILE --compare ROWS.json|- [--tolerance DECIMAL]\n       fundlix-data hithink-month --live VERIFIED_THSCODE SHARE_CLASS CURRENCY\n       fundlix-data hithink-nav --live VERIFIED_THSCODE SHARE_CLASS DATE CURRENCY (requires authorized Key)\n       fundlix-data sec-edgar --issuer AAPL --period-end YYYY-MM-DD (SEC contact, no Key)\n       fundlix-data boc-usd-cad --on YYYY-MM-DD (public, no Key)\n       fundlix-data check-eur-usd --on YYYY-MM-DD (ECB and Bundesbank)'
     );
-  else if (args.length === 3 && args[0] === 'check-eur-usd' && args[1] === '--on') {
+  else if (args.length === 1 && args[0] === '--example') {
+    console.log(JSON.stringify(localJson(sample), null, 2));
+  } else if (args[0] === 'hithink-holdings' && args[1] === '--live') {
+    const [, , thscode, ...rest] = args;
+    let knownBy: string | undefined;
+    if (rest.at(-2) === '--known-by') {
+      knownBy = rest.pop();
+      rest.pop();
+    }
+    const [asset, reportType, end] = rest;
+    if (rest.length !== 0 && (rest.length !== 3 || (asset !== 'stock' && asset !== 'bond')))
+      throw Error('FUND_DATA_USAGE');
+    const result = await readHiThinkHoldings({
+      thscode,
+      knownBy,
+      history: asset === 'stock' || asset === 'bond' ? { asset, reportType, end } : undefined,
+      apiKey: process.env.HITHINK_FINANCE_API_KEY
+    });
+    console.log(JSON.stringify(result, null, 2));
+    if (result.status !== 'available') process.exitCode = 1;
+  } else if (args.length === 3 && args[0] === 'check-eur-usd' && args[1] === '--on') {
     const result = await checkEuroReferenceRate(args[2]);
     console.log(JSON.stringify(result, null, 2));
     if (result.status !== 'match') process.exitCode = 1;
@@ -55,16 +93,34 @@ try {
     console.log(JSON.stringify(result, null, 2));
     if (result.status !== 'available') process.exitCode = 1;
   } else {
-    if (args.length !== 0 && (args.length !== 2 || args[0] !== '--input'))
-      throw new Error('FUND_DATA_USAGE');
-    const file =
-      args[1] === '-'
-        ? 0
-        : (args[1] ?? new URL('../examples/fund-observations.v1.json', import.meta.url));
-    const data = exact(parseInput(readFileSync(file)), ['schemaVersion', 'query', 'observations']);
-    if (data.schemaVersion !== 'fundlix-fund-observation-fixture@1')
-      throw new Error('FUND_DATA_INVALID_INPUT');
-    console.log(JSON.stringify(selectFundObservation(data.query, data.observations), null, 2));
+    const [flag, file, action, rowsFile, option, tolerance] = args;
+    const replace = action === '--source' && args.length === 4;
+    const compare =
+      action === '--compare' &&
+      (args.length === 4 || (args.length === 6 && option === '--tolerance'));
+    if (
+      args.length &&
+      (flag !== '--input' ||
+        !file ||
+        (args.length !== 2 && !replace && !compare) ||
+        (file === '-' && rowsFile === '-'))
+    )
+      throw Error('FUND_DATA_USAGE');
+    const data = exact(localJson(file ?? sample), ['schemaVersion', 'query', 'observations']);
+    if (
+      data.schemaVersion !== 'fundlix-fund-observation-fixture@1' ||
+      !Array.isArray(data.observations)
+    )
+      throw Error('FUND_DATA_INVALID_INPUT');
+    const rows = action ? localJson(rowsFile) : data.observations;
+    if (!Array.isArray(rows)) throw Error('FUND_DATA_INVALID_INPUT');
+    if (compare) {
+      const report = compareFundObservations(data.query, data.observations, rows, tolerance);
+      console.log(JSON.stringify(report, null, 2));
+      if (report.status !== 'match') process.exitCode = 1;
+    } else {
+      console.log(JSON.stringify(await readFund(data.query, rows), null, 2));
+    }
   }
 } catch (error) {
   console.error(

@@ -5,15 +5,28 @@
 A read-only TypeScript library for dated fund observations, disclosed holdings, annual revenue and official reference rates. Each result keeps the source, units and observation date where known. No database, agent runtime, model or account is required for the offline demo.
 
 ```sh
-npm install @fundlix/data@0.1.0
+npm install @fundlix/data@0.2.0
 npx fundlix-data
 ```
 
 The package has no runtime dependencies. The sample runs offline. Live HiThink NAV reconciliation with the fund manager is still pending.
 
+## Use your own data
+
+Export a synthetic query, replace its observations with a local JSON array or compare them. The inputs are local and capped at 128 KiB each. No plugin code runs from a file. A source can also be an application callback passed to `readFund(query, source, {signal})`. It receives the frozen query and an optional AbortSignal. The host owns its credentials.
+
+```sh
+npx fundlix-data --example > sample.json
+node -e "const row = require('./sample.json').observations[0]; row.source.provider='local'; row.source.reference='synthetic:other'; row.value='1.2346'; console.log(JSON.stringify([row]))" > rows.json
+npx fundlix-data --input sample.json --source rows.json
+npx fundlix-data --input sample.json --compare rows.json --tolerance 0.0001
+```
+
+The replacement returns 1.2346. The comparison retains both values with a difference of 0.0001. The default tolerance is zero. Only a match exits with code 0 in comparison mode. Missing or late disclosures yield incomplete results. Request-only identities stay unverified. The library never falls back to another provider. Use `compareFundObservations(query, firstRows, secondRows, tolerance)` for the same checks in ESM. Synthetic input remains labeled.
+
 ## Build from source
 
- Use Node 22.23.2+, 24.12.0+ or 26.15.1+ within the corresponding major.
+Use Node 22.23.2+, 24.12.0+ or 26.15.1+ within the corresponding major.
 
 ```sh
 git clone https://github.com/hpoenixf/fundlix-data.git
@@ -24,7 +37,7 @@ npm run verify:package
 npm pack --ignore-scripts
 mkdir ../fundlix-consumer && cd ../fundlix-consumer
 npm init -y
-npm install --offline --ignore-scripts ../fundlix-data/fundlix-data-0.1.0.tgz
+npm install --offline --ignore-scripts ../fundlix-data/fundlix-data-0.2.0.tgz
 ./node_modules/.bin/fundlix-data
 ```
 
