@@ -11,6 +11,7 @@ import { readFund, compareFundObservations } from './fund-source.mts';
 import { readHiThinkHoldings } from './hithink-holdings.mts';
 import { readHiThinkUnitNav, readHiThinkNavMonth } from './hithink-nav.mts';
 import { createSecEdgarReader, SecEdgarError } from './sec-edgar-annual-revenue.mts';
+import { startMcpServer } from './mcp-server.mts';
 
 function localJson(file: string | URL) {
   const fd = file === '-' ? 0 : openSync(file, 'r');
@@ -31,7 +32,11 @@ function localJson(file: string | URL) {
 const sample = new URL('../examples/fund-observations.v1.json', import.meta.url);
 const args = process.argv.slice(2);
 try {
-  if (args.length === 1 && args[0] === '--help')
+  if (args[0] === '--mcp-server') {
+    const options = args.slice(1);
+    if (options.some((option) => option !== '--public-sofr')) throw Error('FUND_DATA_USAGE');
+    startMcpServer({ publicSofr: options.includes('--public-sofr') });
+  } else if (args.length === 1 && args[0] === '--help')
     console.log(
       'Usage: fundlix-data [--input FILE|-] (local)\n       fundlix-data --example (print editable JSON)\n       fundlix-data fred-dgs10 --live DATE [--vintage DATE]\n       fundlix-data cpi-u --month YYYY-MM\n       fundlix-data sofr --on DATE\n       fundlix-data us-close --live alphavantage|twelvedata SYMBOL DATE\n       fundlix-data compare-us-closes --live SYMBOL DATE [--tolerance DECIMAL]\n       fundlix-data hithink-holdings --live VERIFIED_THSCODE [stock|bond REPORT_TYPE END_DATE] [--known-by DATE]\n       fundlix-data --input FILE [--source ROWS.json|-] [--from YYYY-MM-DD]\n       fundlix-data --input FILE --compare ROWS.json|- [--tolerance DECIMAL]\n       fundlix-data hithink-month --live VERIFIED_THSCODE SHARE_CLASS CURRENCY\n       fundlix-data hithink-nav --live VERIFIED_THSCODE SHARE_CLASS DATE CURRENCY (requires authorized Key)\n       fundlix-data sec-edgar --issuer AAPL --period-end YYYY-MM-DD (SEC contact, no Key)\n       fundlix-data boc-usd-cad --on YYYY-MM-DD (public, no Key)\n       fundlix-data check-eur-usd --on YYYY-MM-DD (ECB and Bundesbank)'
     );

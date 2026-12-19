@@ -16,7 +16,8 @@
     }
   },
   "bin": {
-    "fundlix-data": "./dist/cli.mjs"
+    "fundlix-data": "./dist/cli.mjs",
+    "fundlix-data-mcp": "./dist/mcp-cli.mjs"
   },
   "files": [
     "dist/*.mjs",
@@ -28,6 +29,7 @@
     "CONNECT.zh-CN.md",
     "PROVIDERS.md",
     "API.md",
+    "MCP.md",
     "CHANGELOG.md"
   ],
   "scripts": {

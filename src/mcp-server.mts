@@ -1,0 +1,524 @@
+import { createInterface } from 'node:readline';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { object } from './input.mts';
+import { fundObservation, selectFundHistory, selectFundObservation } from './fund-observation.mts';
+import { readSofr } from './us-rates.mts';
+
+const sample = JSON.parse(
+  readFileSync(
+    fileURLToPath(new URL('../examples/fund-observations.v1.json', import.meta.url)),
+    'utf8'
+  )
+) as { observations: unknown[] };
+function sampleSeries() {
+  const seen = new Set<string>();
+  return sample.observations.flatMap((raw) => {
+    const row = fundObservation(raw);
+    const identity =
+      row.fund.market +
+      ':' +
+      row.fund.code +
+      (row.fund.shareClass ? ':' + row.fund.shareClass : '');
+    const key = identity + '|' + row.metric;
+    if (row.status !== 'available' || seen.has(key)) return [];
+    seen.add(key);
+    return [
+      {
+        metric: row.metric,
+        title: row.metric.replaceAll('-', ' '),
+        subject: identity,
+        revision: '1',
+        unit: row.unit,
+        basis: row.basis,
+        currency: row.currency,
+        query: { fund: row.fund, metric: row.metric }
+      }
+    ];
+  });
+}
+const bundledSeries = sampleSeries();
+const dataIds = ['fund-observations.sample', 'fund-observations.local'] as const;
+const sofrId = 'reference-rates.sofr';
+const fundDescriptor = [
+  {
+    id: dataIds[0],
+    title: 'Bundled synthetic fund observations',
+    description:
+      'An offline synthetic sample with dated NAV, close, holding weight, missing-day and disclosure examples. Values are not market data.',
+    provider: 'fixture',
+    metrics: ['unit-nav', 'cumulative-nav', 'adjusted-nav', 'close', 'holding-weight'],
+    fields: [
+      'fund.market',
+      'fund.code',
+      'fund.shareClass',
+      'metric',
+      'basis',
+      'currency',
+      'unit',
+      'value',
+      'observedOn',
+      'reportPeriodEnd',
+      'disclosedOn',
+      'retrievedAt',
+      'status',
+      'source.provider',
+      'source.reference',
+      'source.identityEvidence'
+    ],
+    queryFields: ['fund', 'metric', 'on', 'knownBy'],
+    supportsHistory: true,
+    localRowsArgument: false,
+    series: bundledSeries
+  },
+  {
+    id: dataIds[1],
+    title: 'User-supplied local fund observations',
+    description:
+      'Read-only projection of observation rows explicitly supplied in this query. No paths, network calls or code are loaded.',
+    provider: 'local',
+    metrics: ['unit-nav', 'cumulative-nav', 'adjusted-nav', 'close', 'holding-weight'],
+    fields: [
+      'fund.market',
+      'fund.code',
+      'fund.shareClass',
+      'metric',
+      'basis',
+      'currency',
+      'unit',
+      'value',
+      'observedOn',
+      'reportPeriodEnd',
+      'disclosedOn',
+      'retrievedAt',
+      'status',
+      'source.provider',
+      'source.reference',
+      'source.identityEvidence'
+    ],
+    queryFields: ['fund', 'metric', 'on', 'knownBy'],
+    supportsHistory: true,
+    localRowsArgument: true
+  }
+];
+const sofrDescriptor = {
+  id: sofrId,
+  title: 'New York Fed SOFR',
+  description:
+    'Public overnight secured financing rate by exact effective date. Requires --public-sofr.',
+  provider: 'NY Fed',
+  metrics: ['rates.sofr'],
+  fields: [
+    'subject',
+    'metric',
+    'unit',
+    'basis',
+    'currency',
+    'observedOn',
+    'disclosedOn',
+    'retrievedAt',
+    'value',
+    'status',
+    'source.provider',
+    'source.reference',
+    'source.identityEvidence'
+  ],
+  queryFields: ['metric', 'on'],
+  supportsHistory: false,
+  series: [
+    {
+      metric: 'rates.sofr',
+      subject: 'SOFR',
+      title: 'SOFR',
+      unit: 'percent',
+      currency: null,
+      basis: 'effective-day',
+      revision: '1',
+      query: { metric: 'rates.sofr' }
+    }
+  ]
+};
+
+const toolDefinitions = [
+  {
+    name: 'list_data',
+    description:
+      'Discover available fund data collections. Returns a paged catalog of read-only datasets.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        limit: { type: 'integer', minimum: 1, maximum: 50 },
+        cursor: { type: 'string' }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'describe_data',
+    description:
+      'Read a dataset descriptor, including fields, metrics, provenance and query support.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', enum: [...dataIds] } },
+      required: ['id'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'query_data',
+    description:
+      'Read an exact dated fund observation or a calendar-day history. Requires an explicit dataset and fund identity. Local rows must be supplied by the caller.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dataset: { type: 'string', enum: [...dataIds] },
+        query: {
+          type: 'object',
+          oneOf: [
+            {
+              properties: {
+                fund: {
+                  type: 'object',
+                  properties: {
+                    market: { type: 'string', enum: ['CN-OTC', 'SSE', 'SZSE', 'HKEX'] },
+                    code: { type: 'string' },
+                    shareClass: { type: ['string', 'null'] }
+                  },
+                  required: ['market', 'code', 'shareClass'],
+                  additionalProperties: false
+                },
+                metric: {
+                  type: 'string',
+                  enum: ['unit-nav', 'cumulative-nav', 'adjusted-nav', 'close', 'holding-weight']
+                },
+                on: { type: 'string', format: 'date' },
+                knownBy: { type: ['string', 'null'], format: 'date' }
+              },
+              required: ['fund', 'metric', 'on', 'knownBy'],
+              additionalProperties: false
+            },
+            {
+              properties: {
+                metric: { const: 'rates.sofr' },
+                on: { type: 'string', format: 'date' },
+                knownBy: { type: 'null' }
+              },
+              required: ['metric', 'on'],
+              additionalProperties: false
+            }
+          ]
+        },
+        observations: { type: 'array', maxItems: 256 },
+        from: { type: 'string', format: 'date' },
+        limit: { type: 'integer', minimum: 1, maximum: 100 },
+        cursor: { type: 'string' }
+      },
+      required: ['dataset', 'query'],
+      additionalProperties: false
+    }
+  }
+];
+
+type ServerContext = {
+  descriptors: Array<Record<string, unknown>>;
+  readSofrImpl: typeof readSofr;
+  publicSofr: boolean;
+};
+
+type JsonRpcRequest = {
+  jsonrpc?: unknown;
+  id?: unknown;
+  method?: unknown;
+  params?: unknown;
+};
+
+function fail(message: string): never {
+  throw new Error(message);
+}
+
+function validRequestId(value: unknown): value is string | number {
+  return typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value));
+}
+
+function inputObject(value: unknown) {
+  if (!object(value)) return fail('INVALID_ARGUMENTS');
+  return value;
+}
+
+function inputFields(value: unknown, allowed: string[], required: string[] = []) {
+  const input = inputObject(value);
+  if (
+    Object.keys(input).some((key) => !allowed.includes(key)) ||
+    required.some((key) => !Object.hasOwn(input, key))
+  )
+    return fail('INVALID_ARGUMENTS');
+  return input;
+}
+
+function pageOffset(cursor: unknown, prefix: string) {
+  if (cursor === undefined) return 0;
+  if (typeof cursor !== 'string') return fail('INVALID_CURSOR');
+  const match = new RegExp(`^${prefix}:(\\d+)$`).exec(cursor);
+  if (!match) return fail('INVALID_CURSOR');
+  const offset = Number(match[1]);
+  if (!Number.isSafeInteger(offset) || offset < 0) return fail('INVALID_CURSOR');
+  return offset;
+}
+
+function boundedLimit(value: unknown, max: number, fallback: number) {
+  if (value === undefined) return fallback;
+  if (!Number.isInteger(value) || (value as number) < 1 || (value as number) > max)
+    return fail('INVALID_LIMIT');
+  return value as number;
+}
+
+function descriptor(id: unknown, context: ServerContext) {
+  if (typeof id !== 'string') return fail('INVALID_DATASET');
+  const found = context.descriptors.find((entry) => entry.id === id);
+  if (!found) return fail('UNKNOWN_DATASET');
+  return found;
+}
+
+function callerRows(rows: unknown[]) {
+  return rows.map((raw) => {
+    if (!object(raw) || !object(raw.source)) return raw;
+    const evidence = raw.source.identityEvidence;
+    return {
+      ...raw,
+      source: {
+        ...raw.source,
+        identityEvidence:
+          evidence === 'verified-response' || evidence === 'request-only'
+            ? 'request-only'
+            : evidence
+      }
+    };
+  });
+}
+
+async function queryTool(raw: unknown, context: ServerContext) {
+  const args = inputFields(
+    raw,
+    ['dataset', 'query', 'observations', 'from', 'limit', 'cursor'],
+    ['dataset', 'query']
+  );
+  const selected = descriptor(args.dataset, context);
+  const query = args.query;
+  if (selected.id === sofrId) {
+    if (!context.publicSofr) return fail('PUBLIC_SOFR_NOT_ENABLED');
+    if (
+      args.from !== undefined ||
+      args.cursor !== undefined ||
+      args.limit !== undefined ||
+      args.observations !== undefined
+    )
+      return fail('UNSUPPORTED_QUERY_OPTIONS');
+    const request = inputFields(query, ['metric', 'on', 'knownBy'], ['metric', 'on']);
+    if (
+      request.metric !== 'rates.sofr' ||
+      typeof request.on !== 'string' ||
+      (request.knownBy !== undefined && request.knownBy !== null)
+    )
+      return fail('INVALID_QUERY');
+    const result = await context.readSofrImpl(request.on);
+    const available = result.status === 'available';
+    return {
+      schemaVersion: 'fundlix-reference-rate-observation@1',
+      query: { metric: 'rates.sofr', on: request.on, knownBy: null },
+      status: result.status,
+      observation: available
+        ? {
+            subject: 'SOFR',
+            metric: 'rates.sofr',
+            unit: 'percent',
+            basis: 'effective-day',
+            currency: null,
+            observedOn: result.observedOn,
+            disclosedOn: null,
+            retrievedAt: result.retrievedAt,
+            value: result.value,
+            status: result.status,
+            source: {
+              provider: 'NY Fed',
+              reference: result.source,
+              identityEvidence: 'verified-response'
+            }
+          }
+        : null
+    };
+  }
+  const suppliedRows = selected.id === dataIds[0] ? sample.observations : args.observations;
+  if (!Array.isArray(suppliedRows)) return fail('LOCAL_OBSERVATIONS_REQUIRED');
+  const rows = selected.id === dataIds[0] ? suppliedRows : callerRows(suppliedRows);
+  if (selected.id === dataIds[0] && args.observations !== undefined)
+    return fail('SAMPLE_ROWS_ARE_READ_ONLY');
+  if (args.from === undefined) {
+    if (args.cursor !== undefined) return fail('UNEXPECTED_CURSOR');
+    if (args.limit !== undefined) boundedLimit(args.limit, 100, 100);
+    return selectFundObservation(query, rows);
+  }
+  if (typeof args.from !== 'string') return fail('INVALID_RANGE');
+  const history = selectFundHistory(query, rows, args.from);
+  const limit = boundedLimit(args.limit, 100, 50);
+  const offset = pageOffset(args.cursor, 'history');
+  if (offset > history.days.length) return fail('INVALID_CURSOR');
+  const items = history.days.slice(offset, offset + limit);
+  const nextOffset = offset + items.length;
+  return {
+    schemaVersion: history.schemaVersion,
+    query: history.query,
+    from: history.from,
+    items,
+    latestAvailable: history.latestAvailable,
+    nextCursor: nextOffset < history.days.length ? `history:${nextOffset}` : null
+  };
+}
+
+function toolResult(value: unknown) {
+  return { content: [{ type: 'text', text: JSON.stringify(value) }], structuredContent: value };
+}
+
+async function callTool(raw: unknown, context: ServerContext) {
+  const args = inputFields(raw, ['name', 'arguments'], ['name']);
+  if (typeof args.name !== 'string') return fail('INVALID_TOOL');
+  const toolArgs = args.arguments ?? {};
+  switch (args.name) {
+    case 'list_data': {
+      const input = inputFields(toolArgs, ['limit', 'cursor']);
+      const limit = boundedLimit(input.limit, 50, 20);
+      const offset = pageOffset(input.cursor, 'catalog');
+      if (offset > context.descriptors.length) return fail('INVALID_CURSOR');
+      const items = context.descriptors.slice(offset, offset + limit);
+      const nextOffset = offset + items.length;
+      return toolResult({
+        items,
+        nextCursor: nextOffset < context.descriptors.length ? `catalog:${nextOffset}` : null
+      });
+    }
+    case 'describe_data': {
+      const input = inputFields(toolArgs, ['id'], ['id']);
+      return toolResult(descriptor(input.id, context));
+    }
+    case 'query_data':
+      return toolResult(await queryTool(toolArgs, context));
+    default:
+      return fail('UNKNOWN_TOOL');
+  }
+}
+
+function errorResponse(id: unknown, code: number, message: string) {
+  return { jsonrpc: '2.0', id: validRequestId(id) ? id : null, error: { code, message } };
+}
+
+function reply(message: unknown, output: NodeJS.WritableStream) {
+  output.write(JSON.stringify(message) + '\n');
+}
+
+export function startMcpServer(
+  options: {
+    publicSofr?: boolean;
+    readSofrImpl?: typeof readSofr;
+    input?: NodeJS.ReadableStream;
+    output?: NodeJS.WritableStream;
+  } = {}
+) {
+  const publicSofr = options.publicSofr ?? false;
+  const context: ServerContext = {
+    descriptors: publicSofr ? [...fundDescriptor, sofrDescriptor] : fundDescriptor,
+    readSofrImpl: options.readSofrImpl ?? readSofr,
+    publicSofr
+  };
+  const output = options.output ?? process.stdout;
+  const input = createInterface({ input: options.input ?? process.stdin, crlfDelay: Infinity });
+  input.on('line', async (line) => {
+    if (Buffer.byteLength(line) > 512 * 1024) {
+      reply(errorResponse(null, -32600, 'Request too large'), output);
+      return;
+    }
+    let rawRequest: unknown;
+    try {
+      rawRequest = JSON.parse(line) as unknown;
+    } catch {
+      reply(errorResponse(null, -32700, 'Parse error'), output);
+      return;
+    }
+    if (!object(rawRequest)) {
+      reply(errorResponse(null, -32600, 'Invalid request'), output);
+      return;
+    }
+    const request = rawRequest as JsonRpcRequest;
+    if (
+      request.jsonrpc !== '2.0' ||
+      typeof request.method !== 'string' ||
+      (Object.hasOwn(request, 'id') && !validRequestId(request.id))
+    ) {
+      reply(errorResponse(request.id, -32600, 'Invalid request'), output);
+      return;
+    }
+    if (request.id === undefined) return;
+    try {
+      let result: unknown;
+      switch (request.method) {
+        case 'initialize': {
+          const params = inputObject(request.params);
+          const requested = params.protocolVersion;
+          const supported = ['2025-03-26', '2024-11-05'];
+          if (typeof requested !== 'string') throw new Error('INVALID_PROTOCOL_VERSION');
+          result = {
+            protocolVersion: supported.includes(requested) ? requested : '2025-03-26',
+            capabilities: { tools: { listChanged: false } },
+            serverInfo: { name: 'fundlix-data', version: '1.1.0' },
+            instructions:
+              'Read-only official Data server. The bundled sample is synthetic. Local observations are accepted only when explicitly supplied by the caller.'
+          };
+          break;
+        }
+        case 'ping':
+          result = {};
+          break;
+        case 'tools/list': {
+          const tools = structuredClone(toolDefinitions);
+          const queryToolSchema = tools[2].inputSchema as { properties: Record<string, unknown> };
+          (queryToolSchema.properties.dataset as { enum: string[] }).enum = context.descriptors.map(
+            (entry) => entry.id as string
+          );
+          const describeSchema = tools[1].inputSchema as { properties: Record<string, unknown> };
+          (describeSchema.properties.id as { enum: string[] }).enum = context.descriptors.map(
+            (entry) => entry.id as string
+          );
+          if (!publicSofr) {
+            const query = queryToolSchema.properties.query as { oneOf: unknown[] };
+            query.oneOf = query.oneOf.slice(0, 1);
+          }
+          result = { tools };
+          break;
+        }
+        case 'tools/call':
+          result = await callTool(request.params, context);
+          break;
+        default:
+          reply(errorResponse(request.id, -32601, 'Method not found'), output);
+          return;
+      }
+      reply({ jsonrpc: '2.0', id: request.id, result }, output);
+    } catch (error) {
+      if (request.method === 'tools/call') {
+        const message = error instanceof Error ? error.message : 'DATA_READ_FAILED';
+        reply(
+          {
+            jsonrpc: '2.0',
+            id: request.id,
+            result: {
+              content: [{ type: 'text', text: message }],
+              isError: true,
+              structuredContent: { error: message }
+            }
+          },
+          output
+        );
+      } else {
+        reply(errorResponse(request.id, -32602, 'Invalid params'), output);
+      }
+    }
+  });
+}

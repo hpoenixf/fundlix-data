@@ -35,6 +35,7 @@ try {
     'CONNECT.zh-CN.md',
     'PROVIDERS.md',
     'API.md',
+    'MCP.md',
     'CHANGELOG.md',
     'examples/fund-observations.v1.json'
   ];
@@ -84,6 +85,45 @@ try {
   const demo = invoke();
   assert.equal(demo.status, 0, demo.stderr);
   assert.equal(JSON.parse(demo.stdout).observation.source.identityEvidence, 'synthetic');
+  const mcp = spawnSync(join(root, 'node_modules/.bin/fundlix-data-mcp'), [], {
+    cwd: root,
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH },
+    input:
+      [
+        JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'initialize',
+          params: {
+            protocolVersion: '2025-03-26',
+            capabilities: {},
+            clientInfo: { name: 'package-smoke-test', version: '1' }
+          }
+        }),
+        JSON.stringify({
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'tools/call',
+          params: {
+            name: 'query_data',
+            arguments: {
+              dataset: 'fund-observations.sample',
+              query: {
+                fund: { market: 'SSE', code: '510300', shareClass: null },
+                metric: 'unit-nav',
+                on: '2028-02-29',
+                knownBy: null
+              }
+            }
+          }
+        })
+      ].join('\n') + '\n'
+  });
+  assert.equal(mcp.status, 0, mcp.stderr);
+  const mcpResult = JSON.parse(mcp.stdout.split('\n')[1]).result.structuredContent;
+  assert.equal(mcpResult.observation.value, '1.2345');
+  assert.equal(mcpResult.observation.source.identityEvidence, 'synthetic');
   const fixture = JSON.parse(invoke('--example').stdout);
   const fixtureFile = join(root, 'input.json');
   const sourceFile = join(root, 'rows.json');

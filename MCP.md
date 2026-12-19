@@ -1,0 +1,32 @@
+# Fundlix Data MCP server
+
+`@fundlix/data` includes an optional stdio MCP server in the same package. It uses newline-delimited JSON-RPC over stdin and stdout, has no MCP SDK runtime dependency, and makes no network requests by default. The library remains usable without starting the server.
+
+The published 1.1.0 package predates this preview. From this checkout, run `npm ci --ignore-scripts` and `npm run build`. Configure the client with `node` and the absolute path to `dist/mcp-cli.mjs`. Alternatively, run `npm pack` and install that local tarball in a clean client project. For the locally installed preview, a client configuration may use:
+
+```json
+{
+  "command": "npx",
+  "args": ["--no-install", "fundlix-data-mcp"]
+}
+```
+
+The host should install `@fundlix/data` first and invoke the installed `fundlix-data-mcp` executable. The existing `fundlix-data` CLI can also start it with `fundlix-data --mcp-server`. No key or environment variable is required. The server advertises only read-only tools.
+
+## Tools
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `list_data` | Optional `limit` from 1 to 50 and `cursor` | Paged dataset descriptors |
+| `describe_data` | Required dataset `id` | Fields, metrics, provenance and supported query fields |
+| `query_data` | Required `dataset` and exact `query`; optional `observations`, `from`, `limit`, `cursor` | Exact dated observation or paged calendar-day history |
+
+The default dataset IDs are `fund-observations.sample` and `fund-observations.local`. The sample dataset is bundled synthetic data and cannot be overridden. Its descriptor includes a `series` array derived from available fixture rows, deduplicated by fund identity and metric. Each item includes `metric`, `title`, `subject`, `revision`, `unit`, `basis`, `currency` and a `query` containing fund identity and metric. Its example distinguishes unit NAV, an unadjusted close, a missing date, and a disclosed holding weight. The local dataset requires the caller to pass `observations` explicitly. It accepts at most 256 exact Fundlix observation records. It does not read file paths or execute code. The caller should read and authorize its local file before calling the tool. Because the server cannot independently verify a local source, local rows retain provider and reference fields but their identity evidence is demoted to `request-only`; an explicitly synthetic row remains marked synthetic.
+
+The public `reference-rates.sofr` dataset is hidden by default. Enable it explicitly with `fundlix-data-mcp --public-sofr` or `fundlix-data --mcp-server --public-sofr`. That opt-in permits an exact-date read from the New York Fed's public SOFR endpoint. It requires no credential and does not enable any other network source. Its series descriptor has metric `rates.sofr`, subject `SOFR`, unit `percent`, basis `effective-day`, and query `{ "metric": "rates.sofr" }`. Query it with `{ "metric": "rates.sofr", "on": "2028-03-01", "knownBy": null }`. The result uses the same `{status, observation}` envelope as fund observations. Missing effective dates return a null observation.
+
+The query has the shape `{ "fund": { "market": "SSE", "code": "510300", "shareClass": null }, "metric": "unit-nav", "on": "2028-02-29", "knownBy": null }`. Supported metrics are `unit-nav`, `cumulative-nav`, `adjusted-nav`, `close` and `holding-weight`. History uses an inclusive `from` date and is limited to 366 calendar days. Use the returned opaque `nextCursor` to fetch the next page. A history page preserves missing dates and includes the full-series `latestAvailable` summary.
+
+Every result retains the selected observation's original date, publication date, retrieval time, basis, unit, currency, value, provider, source reference and identity evidence. Values are decimal strings. A known-by cutoff hides an observation published later or with unknown publication date. The server does not carry values across gaps, mix fund identities or substitute metrics.
+
+Errors are returned as MCP tool errors with stable messages such as `LOCAL_OBSERVATIONS_REQUIRED`, `UNKNOWN_DATASET`, `INVALID_CURSOR`, or the underlying Fundlix validation code. There is no live provider access in this MCP entry point. Existing CLI commands and library functions keep their separate authorization and network behavior.

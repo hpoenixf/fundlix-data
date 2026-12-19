@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- Add an optional zero-runtime-dependency stdio MCP server with paged discovery, dataset descriptions, an offline synthetic sample and queries over caller-supplied local observations.
+- Preserve observation provenance, exact dates, disclosure cutoffs, missing days and metric identity in MCP results.
+- Expose the public New York Fed SOFR reader only when the server starts with the explicit `--public-sofr` flag.
+
 ## 1.1.0
 
 - Include [English](CONNECT.md) and [Chinese](CONNECT.zh-CN.md) setup guides, provider links and ready-to-copy prompts.
