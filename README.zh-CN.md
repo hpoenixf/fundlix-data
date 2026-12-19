@@ -5,9 +5,22 @@
 面向研究的只读数据接口。把数值、指标、来源和日期一并保存：单位净值、累计净值、复权净值和场内收盘价不是一回事。无 Fundlix Runtime、界面、账户、PostgreSQL 或模型依赖。安装后直接运行离线样例，无需申请密钥。
 
 ```sh
-npm install @fundlix/data@0.1.0
+npm install @fundlix/data@0.2.0
 npx fundlix-data
 ```
+
+## 换成自己的数据
+
+先导出样例，再用自己的 JSON 数组替换数据或对照两份记录。每份文件上限 128 KiB，最多 256 行。命令只读取本机 JSON。应用也可以调用 `readFund(query, source, {signal})`，由自己的回调接收只读查询与取消信号。凭据由应用保管。
+
+```sh
+npx fundlix-data --example > sample.json
+node -e "const row = require('./sample.json').observations[0]; row.source.provider='local'; row.source.reference='synthetic:other'; row.value='1.2346'; console.log(JSON.stringify([row]))" > rows.json
+npx fundlix-data --input sample.json --source rows.json
+npx fundlix-data --input sample.json --compare rows.json --tolerance 0.0001
+```
+
+换源后读到 1.2346。对照时保留两边数值，差额为 0.0001。容差默认为零，对照命令仅在 match 时返回退出码 0。缺值或披露过晚时保留缺口，仅按请求代码识别的来源标记为 unverified，不会自动改用其他来源。ESM 调用 `compareFundObservations(query, firstRows, secondRows, tolerance)` 使用同一套规则。合成样例会保留 synthetic 标识。
 
 ## 从源码构建
 
@@ -18,7 +31,7 @@ npm run build
 node --test test/*.test.mjs
 npm pack --ignore-scripts
 # In an empty consumer directory:
-npm install --offline --ignore-scripts /path/to/fundlix-data-0.1.0.tgz
+npm install --offline --ignore-scripts /path/to/fundlix-data-0.2.0.tgz
 ./node_modules/.bin/fundlix-data
 ```
 

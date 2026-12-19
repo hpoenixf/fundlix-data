@@ -72,6 +72,21 @@ try {
   const demo = invoke();
   assert.equal(demo.status, 0, demo.stderr);
   assert.equal(JSON.parse(demo.stdout).observation.source.identityEvidence, 'synthetic');
+  const fixture = JSON.parse(invoke('--example').stdout);
+  const fixtureFile = join(root, 'input.json');
+  const sourceFile = join(root, 'rows.json');
+  writeFileSync(fixtureFile, JSON.stringify(fixture));
+  const row = fixture.observations[0];
+  row.source.provider = 'local';
+  row.source.reference = 'synthetic:comparison';
+  row.value = '1.2346';
+  writeFileSync(sourceFile, JSON.stringify([row]));
+  const replacement = invoke('--input', fixtureFile, '--source', sourceFile);
+  assert.equal(replacement.status, 0, replacement.stderr);
+  assert.equal(JSON.parse(replacement.stdout).observation.value, '1.2346');
+  const compare = invoke('--input', fixtureFile, '--compare', sourceFile);
+  assert.equal(compare.status, 1);
+  assert.equal(JSON.parse(compare.stdout).difference, '0.0001');
   const invalid = invoke('boc-usd-cad', '--on', '2026-02-30');
   assert.equal(invalid.status, 1);
   assert.equal(invalid.stdout, '');
@@ -82,6 +97,12 @@ try {
   writeFileSync(
     join(root, 'consumer.mts'),
     `
+ import { readFund, type FundSource, compareFundObservations, type FundComparison } from '@fundlix/data';
+ const read: FundSource = async q => { if(q.metric !== 'unit-nav') throw Error('query'); return []; };
+ const query = {fund:{market:'SSE',code:'999999',shareClass:null},on:'2026-12-16',knownBy:null,metric:'unit-nav'};
+ if((await readFund(query,read)).status !== 'missing') throw Error('missing');
+ const comparison: FundComparison = compareFundObservations(query,[],[]);
+ if(comparison.status !== 'incomplete') throw Error('comparison');
  import { type FundIdentity, readBankOfCanadaUsdCad,readHiThinkHoldings } from '@fundlix/data';
  const fund:FundIdentity={market:'SSE',code:'999999',shareClass:null};
  if((await readHiThinkHoldings({thscode:fund.code+'.SYN'})).status!=='forbidden')throw Error('missing key');

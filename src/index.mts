@@ -20,3 +20,10 @@ export { createSecEdgarReader, SecEdgarError } from './sec-edgar-annual-revenue.
 export { readBankOfCanadaUsdCad } from './boc-fx.mts';
 export { readHiThinkHoldings, type HoldingsRequest } from './hithink-holdings.mts';
 export { checkEuroReferenceRate } from './eur-usd.mts';
+
+export {
+  readFund,
+  compareFundObservations,
+  type FundSource,
+  type FundComparison
+} from './fund-source.mts';
