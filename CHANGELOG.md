@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- Select dated fund profiles, original NAV and event records, benchmark levels, raw FX quotes, monthly CSI 300 PE and historical constituent files.
+- Map host-provided Wind closes and read versioned exchange calendars and publication records.
+- Query China CPI, household spending and wage tables by source dimensions. Include an offline SDK example verified from the installed package.
+
 ## 1.3.0
 
 - Accept Node 25.9.0 within major 25 and test it alongside the existing Node 22, 24 and 26 lanes.

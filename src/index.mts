@@ -33,7 +33,48 @@ export {
 } from './fund-source.mts';
 
 export { readFredDgs10, readSofr } from './us-rates.mts';
-export { readAlpacaClose, readUsClose, compareUsCloses, type CloseProvider, type UsSymbol } from './us-close.mts';
+export {
+  readAlpacaClose,
+  readUsClose,
+  compareUsCloses,
+  type CloseProvider,
+  type UsSymbol
+} from './us-close.mts';
 export type { ReferenceOptions, KeyOptions, ReferenceFailure } from './reference-http.mts';
 export { readCpiU } from './us-cpi.mts';
 export { readHiThinkAdjustedCloses } from './hithink-market.mts';
+export {
+  selectFundProfile,
+  type FundProfile,
+  type ProfileQuery,
+  type Publication,
+  type Benchmark
+} from './research-profile.mts';
+export {
+  readFundSeries,
+  readFxSeries,
+  type FundRecord,
+  type BenchmarkLevel,
+  type FxRecord
+} from './disclosures.mts';
+export {
+  readCsi300PE,
+  readIndexWeights,
+  type MonthEndPE,
+  type IndexWeights
+} from './index-research.mts';
+export {
+  readMarketCalendar,
+  readNavDisclosures,
+  type MarketSession,
+  type NavDisclosure
+} from './market-calendar.mts';
+export { mapWindCloses, type WindCloseProjection } from './wind-projection.mts';
+export {
+  readChinaCpi,
+  readConsumption,
+  readWage,
+  type ChinaCpi,
+  type Consumption,
+  type Wage
+} from './china-statistics.mts';

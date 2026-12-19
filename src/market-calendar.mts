@@ -1,0 +1,101 @@
+import { fundDay, fundIdentity, type FundIdentity } from './fund-observation.mts';
+import { check, label, publication, sameFund, type Publication } from './research-profile.mts';
+import { range } from './disclosures.mts';
+
+const zones = { SSE: 'Asia/Shanghai', NYSE: 'America/New_York' } as const;
+type Venue = keyof typeof zones;
+export type MarketSession = Publication & {
+  market: Venue;
+  timeZone: string;
+  day: string;
+  from: string;
+  through: string;
+  announcedAt: string;
+  status: 'open' | 'closed' | 'early-close';
+  closeLocal: string | null;
+};
+function instant(t: string) {
+  check(
+    typeof t === 'string' &&
+      fundDay(t.slice(0, 10)) &&
+      /^.{10}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.test(t) &&
+      Number.isFinite(Date.parse(t))
+  );
+  return Date.parse(t);
+}
+export function readMarketCalendar(
+  q: { market: Venue; from: string; through: string; knownAt: string },
+  rows: readonly MarketSession[]
+) {
+  const cutoff = instant(q.knownAt);
+  check(Object.hasOwn(zones, q.market));
+  const byDay = new Map<string, MarketSession[]>();
+  for (const r of rows) {
+    if (r.market !== q.market) continue;
+    publication(r);
+    check(
+      r.timeZone === zones[r.market] &&
+        fundDay(r.day) &&
+        fundDay(r.from) &&
+        fundDay(r.through) &&
+        r.from <= r.day &&
+        r.day <= r.through
+    );
+    check(['closed', 'open', 'early-close'].includes(r.status));
+    check(
+      r.status === 'closed'
+        ? r.closeLocal === null
+        : label(r.closeLocal) && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.closeLocal)
+    );
+    check(r.disclosedOn === r.announcedAt.slice(0, 10));
+    if (instant(r.announcedAt) > cutoff) continue;
+    const group = byDay.get(r.day) ?? [];
+    group.push(r);
+    byDay.set(r.day, group);
+  }
+  return range(q.from, q.through, 2200).map((day) => {
+    const history = (byDay.get(day) ?? []).sort(
+      (a, b) => instant(b.announcedAt) - instant(a.announcedAt)
+    );
+    const ambiguous =
+      history.length > 1 && instant(history[0].announcedAt) === instant(history[1].announcedAt);
+    const session = ambiguous ? null : (history[0] ?? null);
+    return {
+      day,
+      session,
+      status: ambiguous ? 'ambiguous' : (session?.status ?? 'unknown'),
+      history
+    };
+  });
+}
+export type NavDisclosure = Publication & {
+  fund: FundIdentity;
+  valuationDay: string;
+  rule: string | null;
+  publishedAt: string | null;
+};
+export function readNavDisclosures(
+  q: { fund: FundIdentity; from: string; through: string; knownAt: string },
+  rows: readonly NavDisclosure[]
+) {
+  fundIdentity(q.fund);
+  const cutoff = instant(q.knownAt);
+  const eligible = rows.filter((r) => {
+    publication(r);
+    check(
+      fundDay(r.valuationDay) &&
+        r.valuationDay <= r.disclosedOn &&
+        (r.rule === null || label(r.rule))
+    );
+    if (r.publishedAt !== null) check(r.disclosedOn === r.publishedAt.slice(0, 10));
+    return (
+      sameFund(fundIdentity(r.fund), q.fund) &&
+      r.publishedAt !== null &&
+      instant(r.publishedAt) <= cutoff
+    );
+  });
+  return range(q.from, q.through).map((day) => ({
+    day,
+    records: eligible.filter((r) => r.valuationDay === day)
+  }));
+}

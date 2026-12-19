@@ -179,3 +179,9 @@ const historical = await readHiThinkHoldings({
 | 12X（合成无效代码） | 本地拒绝 | — | 不请求 | 不请求 |
 
 .SH 和 .SZ 标注上市市场。场外渠道的 .OF 见[供应商示例](https://github.com/Hithink-Tech-Org/Financial-API/blob/main/docs/api/fund/portfolio-holdings.md)，管理人页面无法证明某个 thscode 已获供应商确认。若只有“沪深300联接”或未指定 QDII 币种，先确认完整代码、渠道、份额和币种。查询联接份额时保留它自己的代码，穿透时再查目标 ETF。遇到境外休市或披露滞后，按估值日精确匹配，缺日留空。
+
+## 按研究截止日核对原始资料
+
+在源码目录运行 `npm ci --ignore-scripts`、`npm run build` 和 `node examples/research.mjs`。示例使用[合成记录](examples/research-inputs.mjs)，不联网。可查看基金份额和费率原表字段、净值与分红拆分事件、合同基准、汇率报价、月末市盈率、历史成分、Wind 收盘价、交易日历和披露时间。居民消费价格、消费支出和工资按各自的统计口径查询。
+
+查询保留来源、版本、缺口和当时已知的记录。收益、分位、汇率归因、持仓偏离和家庭预算由宿主计算。详见 [SDK 字段](API.md#local-research-from-versioned-disclosures)和[公开来源核对记录](https://github.com/hpoenixf/fundlix-data/blob/main/RESEARCH-CHECKS.md)。

@@ -37,6 +37,8 @@ try {
     'API.md',
     'MCP.md',
     'CHANGELOG.md',
+    'examples/research-inputs.mjs',
+    'examples/research.mjs',
     'examples/fund-observations.v1.json'
   ];
   for (const module of readdirSync('src').filter((s) => s.endsWith('.mts'))) {
@@ -82,6 +84,32 @@ try {
       encoding: 'utf8',
       env: { PATH: process.env.PATH }
     });
+  const research = JSON.parse(
+    execFileSync(process.execPath, [join(path, 'examples/research.mjs')], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH }
+    })
+  );
+  assert.equal(research.synthetic, true);
+  assert.deepEqual(
+    research.shares.map((row) => row.profile.annualPercent.salesService),
+    [0, 0.3]
+  );
+  assert.equal(research.series[0].records.at(-1).row.value, 102);
+  assert.equal(research.closingDay.status, 'missing');
+  assert.equal(research.fx.days[1].row.baseUnits, 100);
+  assert.equal(research.pe.coveredMonths, 2);
+  assert.equal(research.index.row.holdings[0].weight, 4);
+  assert.equal(research.wind.observations[1].value, null);
+  assert.equal(research.calendar[1][0].status, 'early-close');
+  assert.equal(research.disclosures[0][0].records[0].rule, null);
+  assert.deepEqual(
+    research.cpi.map((row) => row.yearOnYear.row.value),
+    [0.6, 0.5]
+  );
+  assert.equal(research.spending[0].row.householdSize, null);
+  assert.equal(research.wage.row.includesFreelance, false);
   const demo = invoke();
   assert.equal(demo.status, 0, demo.stderr);
   assert.equal(JSON.parse(demo.stdout).observation.source.identityEvidence, 'synthetic');
