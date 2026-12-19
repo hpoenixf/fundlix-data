@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accept Node 25.9.0 within major 25 and test it alongside the existing Node 22, 24 and 26 lanes.
+
 - Read raw historical IEX bars with explicit Alpaca credentials and keep forward-adjusted HiThink prices separate from unadjusted closes.
 - Restrict HiThink paths, check returned identifiers, stop on unknown quotas and offer an optional NAV snapshot check in the CLI.
 - Verify SEC annual filing selection, CLI and MCP parity, and report-period boundaries offline.

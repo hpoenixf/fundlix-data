@@ -50,6 +50,8 @@ npx fundlix-data --input sample.json --compare rows.json --tolerance 0.0001
 
 ## 从源码构建
 
+当前源码支持 Node.js 22.23.2+、24.12.0+、25.9.0+ 和 26.15.1+，各版本范围限于对应主版本。Node 25 兼容性从本次源码改动开始，[官方维护已于 2026-06-01 结束](https://github.com/nodejs/Release/blob/main/schedule.json)。新安装建议选仍在维护的 LTS 版本。
+
 ```sh
 # Node 26.15.1 is the checked reference environment. In this package directory:
 npm ci --ignore-scripts

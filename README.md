@@ -52,7 +52,7 @@ See the [1.x API and error codes](API.md) and [manager disclosure check](https:/
 
 ## Build from source
 
-Use Node 22.23.2+, 24.12.0+ or 26.15.1+ within the corresponding major.
+Use Node 22.23.2+, 24.12.0+, 25.9.0+ or 26.15.1+ within each major. Node 25 compatibility starts with this source candidate. [Node 25 reached end of life](https://github.com/nodejs/Release/blob/main/schedule.json) on 2026-06-01. Prefer a maintained LTS release for new installations.
 
 ```sh
 git clone https://github.com/hpoenixf/fundlix-data.git
