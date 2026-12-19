@@ -43,3 +43,33 @@ test('only the protected tag workflow can request a publishing identity', () => 
   assert.match(publish,/github.ref_protected/);
   assert.match(publish,/needs.verify.outputs.eligible/);
 });
+
+test('post-publish check tolerates only short registry propagation delays', async () => {
+  const { waitForPublished } = await import('../scripts/npm-release.mjs');
+  const record = {name:pkg.name, version:pkg.version, dist:{integrity:'sha512-demo'}};
+  let attempts = 0;
+  const delay = async () => {};
+  await waitForPublished(pkg.version, record.dist.integrity, async () =>
+    ++attempts === 1 ? missing(pkg.version) : Response.json(record), delay);
+  assert.equal(attempts, 2);
+  for (const mismatch of [{name:'@other/data'}, {version:'1.2.3'}, {dist:{integrity:'bad'}}])
+    await assert.rejects(waitForPublished(pkg.version, record.dist.integrity,
+      async () => Response.json({...record, ...mismatch}), delay));
+  attempts = 0;
+  await assert.rejects(waitForPublished(pkg.version, 'bad', async () => {
+    attempts++;
+    return missing(pkg.version);
+  }, delay), /did not become visible/);
+  assert.equal(attempts,12);
+  await assert.rejects(waitForPublished(pkg.version,'bad',async () =>
+    new Response('denied',{status:403}),delay),/403/);
+});
+
+test('only a successful publish starts a new consumer without OIDC', () => {
+  const workflow = readFileSync('.github/workflows/publish.yml','utf8');
+  const consumer = workflow.split('\n  consumer:\n')[1];
+  assert.match(consumer, /needs\.publish\.outputs\.sent == 'true'/);
+  assert.match(consumer, /npm run verify:package -- --registry/);
+  assert.match(consumer, /needs\.verify\.outputs\.sha256/);
+  assert.doesNotMatch(consumer, /id-token|environment:|npm publish/);
+});
