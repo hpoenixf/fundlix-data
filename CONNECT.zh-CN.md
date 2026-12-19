@@ -118,3 +118,16 @@ This product uses the FRED® API but is not endorsed or certified by the Federal
 ```
 
 输出是 IEX 单市场的美元未复权日收盘价，时间戳表示纽约当日的日线起点。缺密钥或 HTTP 403 返回 forbidden，429 返回 rate-limited，未结束的日期返回 historical-only，缺日不借用前一天。不要混用分红或拆股调整后的价格。移除两个变量即可禁用。离线可运行 `./node_modules/.bin/fundlix-data` 看合成基金样例。授权边界与 [Yahoo Finance 暂不自动接入的依据](PROVIDERS.md)见来源说明。
+
+## 离线找入口
+
+`fundlix-data route` 展示支持的问法，`fundlix-data route "同花顺场外基金单位净值"` 查询单个入口。查询不读取密钥，不发请求。不支持的问法返回 `unsupported`，退出码为 1。默认演示使用合成数据。场内收盘价不能代替场外单位净值。
+
+| 传给 `fundlix-data route` 的问法 | 入口 | 官方指引 | 密钥变量名 |
+| --- | --- | --- | --- |
+| 查询 SOFR | standalone | https://www.newyorkfed.org/markets/reference-rates/sofr | — |
+| 同花顺场外基金单位净值 | standalone | https://fuyao.aicubes.cn/admin/ | HITHINK_FINANCE_API_KEY |
+| Wind 未复权收盘价 | fundlix-host | https://aifinmarket.wind.com.cn/#/user/overview | WIND_API_KEY |
+| 加拿大央行美元兑加元 | standalone | https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/ | — |
+
+另行核对权限和日期后再运行返回的命令。同花顺示例需先在终端设置 THSCODE，填写已核实的场外人民币 A 类完整代码及后缀，示例日期为 2026 年 9 月 30 日。Wind 只返回主仓入口，独立包不会执行 Wind 命令。

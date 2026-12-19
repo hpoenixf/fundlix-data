@@ -12,6 +12,7 @@ import { readHiThinkHoldings } from './hithink-holdings.mts';
 import { readHiThinkUnitNav, readHiThinkNavMonth } from './hithink-nav.mts';
 import { createSecEdgarReader, SecEdgarError } from './sec-edgar-annual-revenue.mts';
 import { startMcpServer } from './mcp-server.mts';
+import { findRoute } from './source-guide.mts';
 
 function localJson(file: string | URL) {
   const fd = file === '-' ? 0 : openSync(file, 'r');
@@ -31,8 +32,15 @@ function localJson(file: string | URL) {
 
 const sample = new URL('../examples/fund-observations.v1.json', import.meta.url);
 const args = process.argv.slice(2);
+if (args.length === 1 && args[0] === '--help')
+  console.log('Offline source guide: fundlix-data route ["QUESTION"]');
 try {
-  if (args[0] === '--mcp-server') {
+  if (args[0] === 'route') {
+    if (args.length > 2) throw Error('FUND_DATA_USAGE');
+    const result = findRoute(args[1]);
+    console.log(JSON.stringify(result, null, 2));
+    if (result.status === 'unsupported') process.exitCode = 1;
+  } else if (args[0] === '--mcp-server') {
     const options = args.slice(1);
     if (options.some((option) => option !== '--public-sofr')) throw Error('FUND_DATA_USAGE');
     startMcpServer({ publicSofr: options.includes('--public-sofr') });

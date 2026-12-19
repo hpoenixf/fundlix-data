@@ -114,3 +114,16 @@ This product uses the FRED® API but is not endorsed or certified by the Federal
 ### 1.3.0 · Alpaca Basic history
 
 Check [plan coverage](https://docs.alpaca.markets/us/docs/about-market-data-api) and eligibility in your region. Have the authorized host inject APCA_API_KEY_ID and APCA_API_SECRET_KEY. After installing 1.3.0, run `./node_modules/.bin/fundlix-data us-close --live alpaca IVV 2025-06-12`. This is an unadjusted USD IEX bar. Its timestamp marks the start of the New York trading date. Never mix it with split- or dividend-adjusted data. Missing credentials or 403 return forbidden, 429 returns rate-limited and incomplete dates return historical-only. Remove both variables to disable access. For an offline synthetic fund example run `./node_modules/.bin/fundlix-data`. See [access decisions including Yahoo Finance](PROVIDERS.md).
+
+## Find an entry offline
+
+Run `fundlix-data route` for the supported spellings and `fundlix-data route "Wind unadjusted close"` for one match. The lookup reads no keys and sends no requests. Unknown questions return `unsupported` (exit 1). The default synthetic demo is not market data. An exchange close cannot replace unit NAV.
+
+| Ask with `fundlix-data route` | Entry | Official guide | Key name |
+| --- | --- | --- | --- |
+| SOFR | standalone | https://www.newyorkfed.org/markets/reference-rates/sofr | — |
+| HiThink OTC fund unit NAV | standalone | https://fuyao.aicubes.cn/admin/ | HITHINK_FINANCE_API_KEY |
+| Wind unadjusted close | fundlix-host | https://aifinmarket.wind.com.cn/#/user/overview | WIND_API_KEY |
+| Bank of Canada USD/CAD | standalone | https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/ | — |
+
+Only run a returned command after reviewing its source, entitlements and date. For the HiThink example set THSCODE in your shell to an independently verified OTC A-share-class identifier with suffix, in CNY. The supplied command uses September 30, 2026. Wind links to the Fundlix host. The standalone package does not run Wind.
