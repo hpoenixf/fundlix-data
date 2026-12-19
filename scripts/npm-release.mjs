@@ -99,7 +99,11 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
 // A new version can take a moment to become visible at the public npm endpoint.
 export async function waitForPublished(version, integrity, request = fetch, delay = ms =>
   new Promise(resolve => setTimeout(resolve, ms))) {
-  for (let attempt = 1; attempt <= 12; attempt++) {
+  // The registry accepted 0.2.0 more than a minute before the public read was ready.
+  const maxWait = 5 * 60_000;
+  const interval = 10_000;
+  const deadline = Date.now() + maxWait;
+  for (let attempt = 0; attempt <= maxWait / interval; attempt++) {
     const response = await registryVersion(version, request);
     if (response) {
       const record = await response.json();
@@ -108,7 +112,9 @@ export async function waitForPublished(version, integrity, request = fetch, dela
       assert.equal(record.dist.integrity, integrity);
       return;
     }
-    if (attempt < 12) await delay(5000);
+    const remaining = deadline - Date.now();
+    if (attempt === maxWait / interval || remaining <= 0) break;
+    await delay(Math.min(interval, remaining));
   }
   throw Error('Published version did not become visible');
 }

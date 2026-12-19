@@ -44,25 +44,33 @@ test('only the protected tag workflow can request a publishing identity', () => 
   assert.match(publish,/needs.verify.outputs.eligible/);
 });
 
-test('post-publish check tolerates only short registry propagation delays', async () => {
+test('post-publish check waits for propagation past one minute and stops on unexpected replies', async () => {
   const { waitForPublished } = await import('../scripts/npm-release.mjs');
   const record = {name:pkg.name, version:pkg.version, dist:{integrity:'sha512-demo'}};
   let attempts = 0;
-  const delay = async () => {};
+  let waited = 0;
+  const delay = async ms => { waited += ms; };
   await waitForPublished(pkg.version, record.dist.integrity, async () =>
-    ++attempts === 1 ? missing(pkg.version) : Response.json(record), delay);
-  assert.equal(attempts, 2);
+    ++attempts <= 14 ? missing(pkg.version) : Response.json(record), delay);
+  assert.equal(attempts, 15);
+  assert.ok(waited > 60000);
   for (const mismatch of [{name:'@other/data'}, {version:'1.2.3'}, {dist:{integrity:'bad'}}])
     await assert.rejects(waitForPublished(pkg.version, record.dist.integrity,
       async () => Response.json({...record, ...mismatch}), delay));
   attempts = 0;
+  waited = 0;
   await assert.rejects(waitForPublished(pkg.version, 'bad', async () => {
     attempts++;
     return missing(pkg.version);
   }, delay), /did not become visible/);
-  assert.equal(attempts,12);
-  await assert.rejects(waitForPublished(pkg.version,'bad',async () =>
-    new Response('denied',{status:403}),delay),/403/);
+  assert.equal(attempts, 31);
+  assert.equal(waited, 300000);
+  for (const reply of [missing('8.8.8'), Response.json({}, {status:404}),
+    new Response('denied',{status:403}), new Response('busy',{status:503})]) {
+    await assert.rejects(waitForPublished(pkg.version, 'bad', async () => reply, delay),
+      /Unexpected registry response/);
+  }
+  assert.equal(waited, 300000);
 });
 
 test('only a successful publish starts a new consumer without OIDC', () => {
