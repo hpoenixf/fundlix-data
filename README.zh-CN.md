@@ -2,7 +2,14 @@
 
 [English](README.md) · [变更记录](CHANGELOG.md)
 
-面向研究的只读数据接口。把数值、指标、来源和日期一并保存：单位净值、累计净值、复权净值和场内收盘价不是一回事。无 Fundlix Runtime、界面、账户、PostgreSQL 或模型依赖。候选名 `@fundlix/data` 尚未发布；先从源码生成 tarball 验证，不从 npm 公网冒充已经可装。
+面向研究的只读数据接口。把数值、指标、来源和日期一并保存：单位净值、累计净值、复权净值和场内收盘价不是一回事。无 Fundlix Runtime、界面、账户、PostgreSQL 或模型依赖。安装后直接运行离线样例，无需申请密钥。
+
+```sh
+npm install @fundlix/data@0.1.0
+npx fundlix-data
+```
+
+## 从源码构建
 
 ```sh
 # Node 26.15.1 is the checked reference environment. In this package directory:
@@ -81,7 +88,7 @@ const historical = await readHiThinkHoldings({
 
 ## 2.0 候选成熟度
 
-独立仓库已建立，运行 `npm run verify:package` 验证本地安装。正式发布仍需确认 npm 组织权限，完成获准的同花顺同日净值核对、registry 固定版本安装和 Fundlix 宿主接入。
+独立仓库已建立，运行 `npm run verify:package` 验证本地安装。2.0 验收分别核对 registry 固定版本安装、Fundlix 宿主接入和获准的同花顺同日净值。最后一项仍待授权验证。
 
 ## 基金身份与公开披露抽查（2026-12-19）
 
