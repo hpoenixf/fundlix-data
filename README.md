@@ -15,7 +15,9 @@ npm install --save-exact @fundlix/data@1.3.0
 npx fundlix-data
 ```
 
-The package has no runtime dependencies. The sample runs offline. Live HiThink NAV reconciliation with the fund manager is still pending.
+The sample selects a synthetic unit NAV of `1.2345` for 2028-02-29. Check the metric, observation date and source together: the closing price in the same fixture is **not** the NAV. This command makes no vendor request. Live HiThink NAV reconciliation with the fund manager is still pending.
+
+Need a research report rather than a data row? Start with [Fundlix](https://github.com/hpoenixf/fundlix). To assess a saved answer, use [Fundlix Eval](https://github.com/hpoenixf/fundlix-eval); to check evidence for a code change, use [Agent Engineering Suite](https://github.com/hpoenixf/agent-engineering-suite). None is needed to query Data.
 
 ## US rates, CPI and closing prices (1.1)
 
