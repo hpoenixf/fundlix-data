@@ -1,3 +1,4 @@
+import { retain } from './npm-release.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -97,6 +98,7 @@ try {
     packed.integrity,
     registry ? 'registry consumer passed' : 'offline consumer passed'
   );
+  if (!registry) retain(packed, root);
 } finally {
   rmSync(root, { recursive: true, force: true });
 }
