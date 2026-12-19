@@ -4,7 +4,16 @@
 
 A read-only TypeScript library for dated fund observations, disclosed holdings, annual revenue and official reference rates. Each result keeps the source, units and observation date where known. No database, agent runtime, model or account is required for the offline demo.
 
-**Local package candidate** · `@fundlix/data` is the proposed npm name. No public registry release is claimed. Use Node 22.23.2+, 24.12.0+ or 26.15.1+ within the corresponding major.
+```sh
+npm install @fundlix/data@0.1.0
+npx fundlix-data
+```
+
+The package has no runtime dependencies. The sample runs offline. Live HiThink NAV reconciliation with the fund manager is still pending.
+
+## Build from source
+
+ Use Node 22.23.2+, 24.12.0+ or 26.15.1+ within the corresponding major.
 
 ```sh
 git clone https://github.com/hpoenixf/fundlix-data.git
