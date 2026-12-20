@@ -84,6 +84,25 @@ try {
       encoding: 'utf8',
       env: { PATH: process.env.PATH }
     });
+  const routeCatalog = JSON.parse(invoke('route').stdout);
+  assert.equal(routeCatalog.status, 'catalog');
+  assert.equal(routeCatalog.sampleIsMarketData, false);
+  assert.equal(routeCatalog.closeIsUnitNav, false);
+  const guard = join(root, 'offline.mjs');
+  writeFileSync(guard, `import { Socket } from 'node:net';
+    Socket.prototype.connect = globalThis.fetch = () => { throw Error('Offline only'); };
+    process.env = new Proxy(process.env, {get(t,k) {
+      if (String(k).endsWith('_API_KEY')) throw Error('No key reads');
+      return Reflect.get(t,k);
+    }});`);
+  for (const route of routeCatalog.routes) {
+    const result = spawnSync(process.execPath, ['--import', guard, join(path, 'dist/cli.mjs'), 'route', route.questions[1]], {
+      cwd: root, env: {}, encoding: 'utf8'
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout).route, route);
+  }
+  assert.equal(JSON.parse(invoke('route', 'unknown').stdout).status,'unsupported');
   const research = JSON.parse(
     execFileSync(process.execPath, [join(path, 'examples/research.mjs')], {
       cwd: root,
