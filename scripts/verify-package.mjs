@@ -132,45 +132,62 @@ try {
   const demo = invoke();
   assert.equal(demo.status, 0, demo.stderr);
   assert.equal(JSON.parse(demo.stdout).observation.source.identityEvidence, 'synthetic');
-  const mcp = spawnSync(join(root, 'node_modules/.bin/fundlix-data-mcp'), [], {
+  const request = (id, method, params) => ({ jsonrpc: '2.0', id, method, params });
+  const nav = (id, on) =>
+    request(id, 'tools/call', {
+      name: 'query_data',
+      arguments: {
+        dataset: 'fund-observations.sample',
+        query: {
+          fund: { market: 'SSE', code: '510300', shareClass: null },
+          metric: 'unit-nav',
+          on,
+          knownBy: null
+        }
+      }
+    });
+  const mcp = spawnSync(process.execPath, ['--import', guard, join(path, 'dist/mcp-cli.mjs')], {
     cwd: root,
     encoding: 'utf8',
-    env: { PATH: process.env.PATH },
+    env: {},
+    timeout: 10_000,
     input:
       [
-        JSON.stringify({
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'initialize',
-          params: {
-            protocolVersion: '2025-03-26',
-            capabilities: {},
-            clientInfo: { name: 'package-smoke-test', version: '1' }
-          }
+        request(1, 'initialize', {
+          protocolVersion: '2025-03-26',
+          capabilities: {},
+          clientInfo: { name: 'package-smoke-test', version: '1' }
         }),
-        JSON.stringify({
-          jsonrpc: '2.0',
-          id: 2,
-          method: 'tools/call',
-          params: {
-            name: 'query_data',
-            arguments: {
-              dataset: 'fund-observations.sample',
-              query: {
-                fund: { market: 'SSE', code: '510300', shareClass: null },
-                metric: 'unit-nav',
-                on: '2028-02-29',
-                knownBy: null
-              }
-            }
-          }
-        })
-      ].join('\n') + '\n'
+        { jsonrpc: '2.0', method: 'notifications/initialized' },
+        request(2, 'tools/list', {}),
+        request(3, 'tools/call', { name: 'list_data', arguments: {} }),
+        nav(4, '2028-02-29'),
+        nav(5, '2028-03-02'),
+        nav(6, '2028-02-30')
+      ].map(JSON.stringify).join('\n') + '\n'
   });
-  assert.equal(mcp.status, 0, mcp.stderr);
-  const mcpResult = JSON.parse(mcp.stdout.split('\n')[1]).result.structuredContent;
-  assert.equal(mcpResult.observation.value, '1.2345');
-  assert.equal(mcpResult.observation.source.identityEvidence, 'synthetic');
+  assert.equal(mcp.status, 0, mcp.error?.message ?? mcp.stderr);
+  assert.equal(mcp.stderr, '');
+  const messages = mcp.stdout.trim().split('\n').map((line) => JSON.parse(line));
+  assert.deepEqual(messages.map((message) => message.id), [1, 2, 3, 4, 5, 6]);
+  const [, tools, datasets, available, missing, invalidMcp] = messages.map(({ result }) => result);
+  assert.deepEqual(tools.tools.map(({ name }) => name), ['list_data', 'describe_data', 'query_data']);
+  assert.deepEqual(datasets.structuredContent.items.map(({ id }) => id), [
+    'fund-observations.sample',
+    'fund-observations.local'
+  ]);
+  const { observation, status } = available.structuredContent;
+  assert.equal(status, 'available');
+  assert.equal(observation.value, '1.2345');
+  assert.equal(observation.observedOn, '2028-02-29');
+  assert.equal(observation.metric, 'unit-nav');
+  assert.equal(observation.unit, 'currency-per-share');
+  assert.equal(observation.currency, 'CNY');
+  assert.equal(observation.source.identityEvidence, 'synthetic');
+  assert.equal(missing.structuredContent.status, 'missing');
+  assert.equal(missing.structuredContent.observation, null);
+  assert.equal(invalidMcp.isError, true);
+  assert.equal(invalidMcp.structuredContent.error, 'FUND_DATA_INVALID_CONTRACT');
   const fixture = JSON.parse(invoke('--example').stdout);
   const fixtureFile = join(root, 'input.json');
   const sourceFile = join(root, 'rows.json');

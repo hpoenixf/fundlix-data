@@ -40,3 +40,75 @@ A historical request never calls the network. It returns `fundlix-sofr-vintage@1
 with either the selected observation and its version or a null observation and a
 missing reason. A ledger without a cutoff is invalid. Without either field the
 original public effective-day query is unchanged.
+
+## Verify in a standalone AI client
+
+Start with a clean local workspace and an installed package. Use an absolute Node
+executable (from `command -v node` in a POSIX shell) and the absolute
+`node_modules/@fundlix/data/dist/mcp-cli.mjs` path under the installation.
+Do not add `--public-sofr` or credentials for this check. Installation may use
+the npm registry; the configured Data server does not need that network
+connection afterward. The AI host may separately use its model service.
+
+### Codex CLI
+
+Add the stdio server to a disposable Codex profile, list it, and start a new
+session to check actual tool discovery:
+
+```sh
+codex mcp add fundlix_data -- /absolute/path/to/node /absolute/path/to/node_modules/@fundlix/data/dist/mcp-cli.mjs
+codex mcp list
+```
+
+After testing, run `codex mcp remove fundlix_data`, confirm it is absent from
+`codex mcp list`, then start a new session and verify that its tools are not
+available. Registration is not proof that the session invoked a tool.
+
+### Cursor local editor
+
+In the disposable workspace, add the following as `.cursor/mcp.json` (if
+the file exists, add only the named entry and preserve other settings):
+
+```json
+{
+  "mcpServers": {
+    "fundlix_data": {
+      "command": "/absolute/path/to/node",
+      "args": ["/absolute/path/to/node_modules/@fundlix/data/dist/mcp-cli.mjs"]
+    }
+  }
+}
+```
+
+Open the workspace locally, approve the server if the client prompts, and
+check that the tool list includes `list_data`, `describe_data` and
+`query_data`. See [Cursor's MCP configuration guide](https://cursor.com/guides/coding-agent-mcp).
+After the test, disable or remove just `fundlix_data`; reload the workspace
+if necessary, then verify tool absence from a new chat rather than relying on
+an answer from the old chat's context.
+
+### Same three questions in both clients
+
+Use only the bundled `fund-observations.sample` dataset. In each client,
+ask it to use Fundlix Data in a new session for each case and compare the
+actual tool event and arguments with the final answer. A plausible final
+answer by itself does not count.
+
+| Ask the client for SSE fund 510300's unit NAV on… | Check the tool result and answer |
+| --- | --- |
+| 2028-02-29 | `unit-nav`, value `1.2345`, CNY per share, observed on 2028-02-29, synthetic fixture, not a close or a real quote. |
+| 2028-03-02 | `status: missing`, null observation, and no numeric value in the answer. Do not carry forward the February 29 value. |
+| 2028-02-30 | Explicit invalid calendar date, not missing data. If called, the server must return a tool error. If the client rejects the date before calling, record that as a client-side refusal, not a server error. |
+
+After removal, repeat the valid query in a new session. Check the actual tool
+list and absence of Fundlix Data tool events; a model could still answer
+without the tool. Record OS and client/package versions, time from config to
+first successful tool result, the first point of friction if any, and separate
+results for tool discovery, tool response, final answer and tool removal.
+Retain only the synthetic query and redacted evidence, not model credentials,
+account details or transcripts unrelated to the check. An untested host stays
+unverified.
+
+The source checkout's `npm run verify:package` can verify the packaged stdio
+cases without a model. That test is a protocol check, not a real-client or
+model-answer check.
