@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { object } from './input.mts';
 import { fundObservation, selectFundHistory, selectFundObservation } from './fund-observation.mts';
+import { selectSofrAsOf } from './sofr-history.mts';
 import { readSofr } from './us-rates.mts';
 
 const sample = JSON.parse(
@@ -123,7 +124,7 @@ const sofrDescriptor = {
     'source.reference',
     'source.identityEvidence'
   ],
-  queryFields: ['metric', 'on'],
+  queryFields: ['metric', 'on', 'asOf', 'history'],
   supportsHistory: false,
   series: [
     {
@@ -201,7 +202,9 @@ const toolDefinitions = [
               properties: {
                 metric: { const: 'rates.sofr' },
                 on: { type: 'string', format: 'date' },
-                knownBy: { type: 'null' }
+                knownBy: { type: 'null' },
+                asOf: { type: 'string' },
+                history: { type: 'object' }
               },
               required: ['metric', 'on'],
               additionalProperties: false
@@ -313,13 +316,25 @@ async function queryTool(raw: unknown, context: ServerContext) {
       args.observations !== undefined
     )
       return fail('UNSUPPORTED_QUERY_OPTIONS');
-    const request = inputFields(query, ['metric', 'on', 'knownBy'], ['metric', 'on']);
+    const request = inputFields(query, ['metric', 'on', 'knownBy', 'asOf', 'history'], ['metric', 'on']);
     if (
       request.metric !== 'rates.sofr' ||
       typeof request.on !== 'string' ||
       (request.knownBy !== undefined && request.knownBy !== null)
     )
       return fail('INVALID_QUERY');
+    if (request.asOf !== undefined) {
+      if (typeof request.asOf !== 'string') return fail('INVALID_QUERY');
+      const vintage = selectSofrAsOf(request.on, request.asOf, request.history);
+      return {
+        schemaVersion: 'fundlix-sofr-vintage@1',
+        query: { metric: 'rates.sofr', on: request.on, asOf: vintage.asOf },
+        status: vintage.status,
+        observation: vintage.status === 'available' ? vintage : null,
+        reason: vintage.status === 'missing' ? vintage.reason : null
+      };
+    }
+    if (request.history !== undefined) return fail('INVALID_QUERY');
     const result = await context.readSofrImpl(request.on);
     const available = result.status === 'available';
     return {

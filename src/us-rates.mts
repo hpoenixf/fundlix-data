@@ -1,3 +1,4 @@
+import { selectSofrAsOf } from './sofr-history.mts';
 import { FundDataError } from './errors.mts';
 import { object } from './input.mts';
 import { fundDay } from './fund-observation.mts';
@@ -65,7 +66,15 @@ export async function readFredDgs10(on: string, options: KeyOptions & { vintage?
   return { ...base, vintage: confirmed ?? base.vintage, ...dated(on, r) };
 }
 
-export async function readSofr(on: string, options: ReferenceOptions = {}) {
+type VintageOptions = { asOf: string; history?: unknown };
+export function readSofr(on: string, options: VintageOptions): Promise<ReturnType<typeof selectSofrAsOf>>;
+export function readSofr(on: string, options?: ReferenceOptions): ReturnType<typeof latestSofr>;
+export async function readSofr(on: string, options: ReferenceOptions | VintageOptions = {}) {
+  if ('asOf' in options) return selectSofrAsOf(on, options.asOf, options.history);
+  if ('history' in options) throw new FundDataError('FUND_DATA_INVALID_CONTRACT');
+  return latestSofr(on, options);
+}
+async function latestSofr(on: string, options: ReferenceOptions) {
   requireDay(on);
   const url = new URL('https://markets.newyorkfed.org/api/rates/secured/sofr/search.json');
   url.search = new URLSearchParams({ startDate: on, endDate: on }).toString();
