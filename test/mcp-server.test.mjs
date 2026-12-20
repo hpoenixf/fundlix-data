@@ -380,3 +380,40 @@ test('CLI and stdio agree on the same dated NAV, missing day and invalid date', 
     server.child.kill();
   }
 });
+
+test('native clients can send tools/call request metadata without loosening tool arguments', async () => {
+  const server = startServer();
+  try {
+    await server.request(1, 'initialize', {
+      protocolVersion: '2025-11-25',
+      capabilities: { roots: {} },
+      clientInfo: { name: 'native-host-fixture', version: '1' }
+    });
+    const request = {
+      name: 'query_data',
+      arguments: { dataset: 'fund-observations.sample', query },
+      _meta: { progressToken: 2 }
+    };
+    const good = await server.request(2, 'tools/call', request);
+    assert.equal(good.result.structuredContent.status, 'available');
+    assert.equal(good.result.structuredContent.observation.value, '1.2345');
+    for (const [id, bad] of [
+      [3, { ...request, extraEnvelopeField: true }],
+      [4, { ...request, _meta: [] }],
+      [5, { ...request, arguments: { ...request.arguments, _meta: {} } }]
+    ]) {
+      const response = await server.request(id, 'tools/call', bad);
+      assert.equal(response.result.isError, true);
+      assert.equal(response.result.content[0].text, 'INVALID_ARGUMENTS');
+    }
+    const second = await server.request(6, 'tools/call', {
+      ...request,
+      _meta: { progressToken: 'next' },
+      arguments: { ...request.arguments, query: { ...query, on: '2028-03-02' } }
+    });
+    assert.equal(second.result.structuredContent.status, 'missing');
+    assert.equal(second.result.structuredContent.observation, null);
+  } finally {
+    server.child.kill();
+  }
+});

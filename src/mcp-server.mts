@@ -394,7 +394,10 @@ function toolResult(value: unknown) {
 }
 
 async function callTool(raw: unknown, context: ServerContext) {
-  const args = inputFields(raw, ['name', 'arguments'], ['name']);
+  // MCP request metadata belongs to the protocol envelope, not tool arguments.
+  // We do not send progress updates, so accept this optional object without using it.
+  const args = inputFields(raw, ['name', 'arguments', '_meta'], ['name']);
+  if (Object.hasOwn(args, '_meta')) inputObject(args._meta);
   if (typeof args.name !== 'string') return fail('INVALID_TOOL');
   const toolArgs = args.arguments ?? {};
   switch (args.name) {
