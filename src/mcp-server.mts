@@ -6,6 +6,10 @@ import { fundObservation, selectFundHistory, selectFundObservation } from './fun
 import { selectSofrAsOf } from './sofr-history.mts';
 import { readSofr } from './us-rates.mts';
 
+const packageVersion: string = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8')
+).version;
+
 const sample = JSON.parse(
   readFileSync(
     fileURLToPath(new URL('../examples/fund-observations.v1.json', import.meta.url)),
@@ -485,7 +489,7 @@ export function startMcpServer(
           result = {
             protocolVersion: supported.includes(requested) ? requested : '2025-03-26',
             capabilities: { tools: { listChanged: false } },
-            serverInfo: { name: 'fundlix-data', version: '1.3.0' },
+            serverInfo: { name: 'fundlix-data', version: packageVersion },
             instructions:
               'Read-only official Data server. The bundled sample is synthetic. Local observations are accepted only when explicitly supplied by the caller.'
           };

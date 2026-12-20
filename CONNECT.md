@@ -11,7 +11,7 @@ Replace the first line with your question. Keep secrets out of the conversation.
 ```text
 Check the US ten-year Treasury yield for 2025-01-02 using the data vintage available on 2025-01-06.
 
-Help me run this one read-only task with @fundlix/data 1.3.0.
+Help me run this one read-only task with @fundlix/data 1.4.0.
 Check Node and the installed version. If absent, install that exact version in a fresh temporary directory.
 Run the offline sample and --help. Read CONNECT.md in the installed package.
 Identify the source, required rights and any keyless option. Check only whether the required variables are set.
@@ -40,7 +40,7 @@ Use Node.js 24.24.0 in an empty directory. Skip initialization in an existing pr
 ```sh
 node --version
 npm init -y
-npm install --save-exact @fundlix/data@1.3.0
+npm install --save-exact @fundlix/data@1.4.0
 npx fundlix-data
 npx fundlix-data --help
 npx fundlix-data sofr --on 2025-01-02
