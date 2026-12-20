@@ -6,12 +6,14 @@
 
 面向研究的只读数据接口。把数值、指标、来源和日期一并保存：单位净值、累计净值、复权净值和场内收盘价不是一回事。无 Fundlix Runtime、界面、账户、PostgreSQL 或模型依赖。安装后直接运行离线样例，无需申请密钥。
 
+1.4.0 新增带日期的研究数据输入、按截止时点选择 SOFR，以及无需联网的数据源与授权指南；MCP 客户端可以发送标准请求元数据。
+
 1.3.0 支持 Node 25.9，新增 Alpaca IEX 历史日线、同花顺 ETF 前复权日线和净值快照核对。使用前请查看[行情口径和授权要求](PROVIDERS.md)。
 
 1.2.0 新增 `fundlix-data-mcp` stdio 服务，支持数据发现、描述、离线合成样例和调用方传入的本地观察记录。默认不发起网络请求，也不依赖 MCP SDK 运行时。显式传入 `--public-sofr` 后才会开放纽约联储公开 SOFR 查询。使用方式和工具契约见 [MCP 指南](MCP.md)。
 
 ```sh
-npm install --save-exact @fundlix/data@1.3.0
+npm install --save-exact @fundlix/data@1.4.0
 npx fundlix-data
 ```
 
@@ -65,7 +67,7 @@ npm run build
 node --test test/*.test.mjs
 npm pack --ignore-scripts
 # In an empty consumer directory:
-npm install --offline --ignore-scripts /path/to/fundlix-data-1.3.0.tgz
+npm install --offline --ignore-scripts /path/to/fundlix-data-1.4.0.tgz
 ./node_modules/.bin/fundlix-data
 ```
 

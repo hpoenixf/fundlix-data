@@ -1,10 +1,12 @@
 # Changes
 
-## Unreleased
+## 1.4.0
 
 - Select dated fund profiles, original NAV and event records, benchmark levels, raw FX quotes, monthly CSI 300 PE and historical constituent files.
 - Map host-provided Wind closes and read versioned exchange calendars and publication records.
 - Query China CPI, household spending and wage tables by source dimensions. Include an offline SDK example verified from the installed package.
+- Select SOFR using the publication information known by a cutoff; discover data sources and access requirements offline.
+- Accept standard MCP request metadata without relaxing tool arguments. Extend offline Alpaca IEX checks; no new live provider coverage is claimed.
 
 ## 1.3.0
 
