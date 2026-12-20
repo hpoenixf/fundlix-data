@@ -112,3 +112,22 @@ unverified.
 The source checkout's `npm run verify:package` can verify the packaged stdio
 cases without a model. That test is a protocol check, not a real-client or
 model-answer check.
+
+### Optional native-host interoperability replay
+
+In addition to the preferred Codex/Cursor live-client checks, you can exercise two real MCP host processes with the [keyless loopback replay](examples/replay-mcp-host.py). The provider is synthetic and renders template text from the tools' actual replies. This verifies client discovery and invocation, not live model reasoning or product adoption.
+
+Install **OpenCode 1.19.6** (`opencode-ai`) and **Gemini CLI 0.74.1** (`@google/gemini-cli`) from npm, plus an installed Data package containing the `tools/call` metadata fix in [#45](https://github.com/hpoenixf/fundlix-data/pull/45). With Node 24 and Python 3.12:
+
+```sh
+python3 examples/replay-mcp-host.py --host opencode \
+  --binary /path/to/installed/opencode --mcp-entry /path/to/@fundlix/data/dist/mcp-cli.mjs \
+  --work-dir ./mcp-replay
+python3 examples/replay-mcp-host.py --host gemini \
+  --binary /path/to/installed/gemini --mcp-entry /path/to/@fundlix/data/dist/mcp-cli.mjs \
+  --work-dir ./mcp-replay
+```
+
+Use an environment that permits loopback and blocks public egress during replay; proxy variables are a backstop, not an OS guarantee. Each invocation creates a disposable home for each scenario. Only the local read-only `query_data` tool is offered; do not transplant the fixture's trust configuration to a real workspace. After removal, the fresh client must present no Fundlix tool.
+
+With the installed #45 candidate tarball, both hosts returned the bundled 2028-02-29 unit NAV as **1.2345 CNY/share**, kept 2028-03-02 missing with a null observation, and rejected 2028-02-30. OpenCode passed the invalid query to Data and received `FUND_DATA_INVALID_CONTRACT`; Gemini rejected the arguments locally against the date format. Removing registration exposed no tool in either host. The package on npm was not changed, and the results do not replace a live model check in the supported onboarding clients.
