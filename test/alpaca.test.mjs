@@ -38,6 +38,9 @@ test('Alpaca requests only the historical raw IEX daily bar across DST', async (
     assert.equal(result.value, '10.25');
     assert.equal(result.timestamp, t);
     assert.equal(result.feed, 'iex');
+    assert.equal(result.currency, 'USD');
+    assert.equal(result.timezone, 'America/New_York');
+    assert.equal(result.basis, 'close-unadjusted');
     assert.doesNotMatch(url.href + JSON.stringify(result), /test-secret|test-id/);
   }
 });
@@ -82,4 +85,43 @@ test('no fallback, adjacent prices, partial sessions or leaked diagnostics', asy
   );
   assert.equal(cli.status, 1);
   assert.equal(JSON.parse(cli.stdout).status, 'forbidden');
+});
+
+test('each half of the read-only credential pair is rejected before reaching the provider', async () => {
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls++;
+    throw Error('unexpected live fetch');
+  };
+  for (const partial of [{ keyId: credentials.keyId }, { secret: credentials.secret }]) {
+    const result = await readAlpacaClose('IVV', day, { ...partial, fetchImpl });
+    assert.equal(result.status, 'forbidden');
+    assert.equal(result.value, null);
+    assert.equal(result.timestamp, null);
+    assert.doesNotMatch(JSON.stringify(result), /test-id|test-secret/);
+  }
+  assert.equal(calls, 0);
+});
+
+test('ambiguous or paginated bars fail closed rather than returning the first close', async () => {
+  const row = { t: day + 'T04:00:00Z', c: 10.25 };
+  for (const response of [
+    { symbol: 'IVV', bars: [row], next_page_token: 'synthetic-page' },
+    { symbol: 'IVV', bars: [row, { ...row, c: 10.5 }], next_page_token: null },
+    { symbol: 'IVV', bars: [], next_page_token: 'synthetic-page' }
+  ]) {
+    let calls = 0;
+    const result = await readAlpacaClose('IVV', day, {
+      ...credentials,
+      fetchImpl: async () => {
+        calls++;
+        return Response.json(response);
+      }
+    });
+    assert.equal(calls, 1, 'the reader does not follow pages or retry ambiguous data');
+    assert.equal(result.status, 'invalid-response');
+    assert.equal(result.value, null);
+    assert.equal(result.timestamp, null);
+    assert.doesNotMatch(JSON.stringify(result), /synthetic-page/);
+  }
 });
