@@ -13,6 +13,8 @@ Install with `npm install --save-exact @fundlix/data@1.3.0`. From this checkout,
 
 The host should install `@fundlix/data` first and invoke the installed `fundlix-data-mcp` executable. The existing `fundlix-data` CLI can also start it with `fundlix-data --mcp-server`. No key or environment variable is required. The server advertises only read-only tools.
 
+In a `tools/call` request, clients may attach an optional MCP `params._meta` object, such as a progress token. The server ignores it; it does not stream progress or widen the validated tool arguments. Do not place protocol metadata inside `params.arguments`.
+
 ## Tools
 
 | Tool | Arguments | Result |
