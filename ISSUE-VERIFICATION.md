@@ -12,7 +12,7 @@ Base [b837a95](https://github.com/hpoenixf/fundlix-data/commit/b837a95). These c
 | [#10](https://github.com/hpoenixf/fundlix-data/issues/10) | [Adjusted bars](test/hithink-market.test.mjs) and [local comparisons](test/fund-source.test.mjs). | Adjustment mismatch prevents a three-day unadjusted comparison. No Wind call. |
 | [#12](https://github.com/hpoenixf/fundlix-data/issues/12) | [Same-fixture CLI and MCP test](test/mcp-server.test.mjs), [setup and removal](MCP.md). | Independent external user walkthrough pending. |
 | [#13](https://github.com/hpoenixf/fundlix-data/issues/13) | [Synthetic annual filings](test/sec-edgar.test.mjs), including amendments and refresh failures. | Identified SEC read and original filing reconciliation pending. |
-| [#14](https://github.com/hpoenixf/fundlix-data/issues/14) | [IEX tests](test/alpaca.test.mjs) cover raw bars, DST, permissions and missing sessions. | One permitted live bar pending. |
+| [#14](https://github.com/hpoenixf/fundlix-data/issues/14) | [IEX tests](test/alpaca.test.mjs) cover raw IEX bars, DST, basis and currency, partial credentials, and ambiguous or missing sessions. | One permitted live bar pending. |
 | [#15](https://github.com/hpoenixf/fundlix-data/issues/15) | [DGS10 rights](PROVIDERS.md) and [vintage, stale date and gap tests](test/us-data.test.mjs). | Authorized FRED read pending. |
 | [#16](https://github.com/hpoenixf/fundlix-data/issues/16) | [Yahoo terms review and manual link](PROVIDERS.md). | No automated integration under the reviewed terms. |
 
