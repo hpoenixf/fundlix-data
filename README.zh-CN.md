@@ -12,10 +12,14 @@
 
 1.2.0 新增 `fundlix-data-mcp` stdio 服务，支持数据发现、描述、离线合成样例和调用方传入的本地观察记录。默认不发起网络请求，也不依赖 MCP SDK 运行时。显式传入 `--public-sofr` 后才会开放纽约联储公开 SOFR 查询。使用方式和工具契约见 [MCP 指南](MCP.md)。
 
+在项目中安装 npm 上的最新稳定版。`--save-exact` 会把实际安装的版本记入项目依赖。
+
 ```sh
-npm install --save-exact @fundlix/data@1.4.0
-npx fundlix-data
+npm install --save-exact --ignore-scripts @fundlix/data@latest
+./node_modules/.bin/fundlix-data
 ```
+
+要复现固定版本，改用 `npm install --save-exact --ignore-scripts @fundlix/data@1.4.1`。安装需要访问 npm，演示不联网。
 
 样例查到的是 2028-02-29 的**合成单位净值 `1.2345`**。请同时核对指标、观察日期和来源：同一份样例中的收盘价不能当作单位净值。这个命令没有访问行情供应商，也没有验证你的商业数据授权。
 
@@ -65,9 +69,10 @@ npx fundlix-data --input sample.json --compare rows.json --tolerance 0.0001
 npm ci --ignore-scripts
 npm run build
 node --test test/*.test.mjs
-npm pack --ignore-scripts
-# In an empty consumer directory:
-npm install --offline --ignore-scripts /path/to/fundlix-data-1.4.0.tgz
+tarball="$PWD/$(npm pack --ignore-scripts)"
+mkdir ../fundlix-consumer && cd ../fundlix-consumer
+npm init -y
+npm install --offline --ignore-scripts "$tarball"
 ./node_modules/.bin/fundlix-data
 ```
 
