@@ -2,7 +2,7 @@
 
 `@fundlix/data` includes an optional stdio MCP server in the same package. It uses newline-delimited JSON-RPC over stdin and stdout, has no MCP SDK runtime dependency, and makes no network requests by default. The library remains usable without starting the server.
 
-Install with `npm install --save-exact @fundlix/data@1.3.0`. From this checkout, run `npm ci --ignore-scripts` and `npm run build`. Configure the client with `node` and the absolute path to `dist/mcp-cli.mjs`. Alternatively, run `npm pack` and install that local tarball in a clean client project. For a local installation, a client configuration may use:
+Install with `npm install --save-exact @fundlix/data@1.4.0` for the reproducible client checks below. From this checkout, run `npm ci --ignore-scripts` and `npm run build`. Configure the client with `node` and the absolute path to `dist/mcp-cli.mjs`. Alternatively, run `npm pack` and install that local tarball in a clean client project. For a local installation, a client configuration may use:
 
 ```json
 {
@@ -48,7 +48,19 @@ executable (from `command -v node` in a POSIX shell) and the absolute
 `node_modules/@fundlix/data/dist/mcp-cli.mjs` path under the installation.
 Do not add `--public-sofr` or credentials for this check. Installation may use
 the npm registry; the configured Data server does not need that network
-connection afterward. The AI host may separately use its model service.
+connection afterward. Fundlix Data neither chooses nor calls a model. The AI
+client's model access is separate: explicitly select a tool-capable model
+already authorized for that client, record the actual model used, and do not
+fall back to a different model or account. There is no required/default model
+provider, and no OpenCode Go account, subscription or API key is needed.
+
+For [two-client acceptance](https://github.com/hpoenixf/fundlix-data/issues/42),
+use Codex CLI and choose **either Antigravity (AGY) or OpenCode**. OpenCode is
+an optional MCP client here, not shorthand for OpenCode Go. Cursor is documented
+as another configuration example, not an acceptance requirement. If a client
+has no authorized model, record the natural-language check as unverified;
+registration, direct MCP calls and synthetic replays do not count as a model
+answer.
 
 ### Codex CLI
 
@@ -64,7 +76,7 @@ After testing, run `codex mcp remove fundlix_data`, confirm it is absent from
 `codex mcp list`, then start a new session and verify that its tools are not
 available. Registration is not proof that the session invoked a tool.
 
-### Cursor local editor
+### Cursor local editor (optional)
 
 In the disposable workspace, add the following as `.cursor/mcp.json` (if
 the file exists, add only the named entry and preserve other settings):
@@ -87,12 +99,12 @@ After the test, disable or remove just `fundlix_data`; reload the workspace
 if necessary, then verify tool absence from a new chat rather than relying on
 an answer from the old chat's context.
 
-### Same three questions in both clients
+### Same three questions in each selected client
 
 Use only the bundled `fund-observations.sample` dataset. In each client,
 ask it to use Fundlix Data in a new session for each case and compare the
-actual tool event and arguments with the final answer. A plausible final
-answer by itself does not count.
+actual tool event and arguments with the original final answer from that same
+session. A plausible final answer by itself does not count.
 
 | Ask the client for SSE fund 510300's unit NAV on… | Check the tool result and answer |
 | --- | --- |
@@ -115,9 +127,16 @@ model-answer check.
 
 ### Optional native-host interoperability replay
 
-In addition to the preferred Codex/Cursor live-client checks, you can exercise two real MCP host processes with the [keyless loopback replay](examples/replay-mcp-host.py). The provider is synthetic and renders template text from the tools' actual replies. This verifies client discovery and invocation, not live model reasoning or product adoption.
+The [keyless loopback replay](examples/replay-mcp-host.py) can exercise either
+of two MCP host processes. It uses a local synthetic endpoint that turns actual
+tool replies into template text. It never requires OpenCode Go or a live model
+credential. Gemini CLI in this fixture is not an Antigravity acceptance test;
+neither replay substitutes for a real model turn in a selected client.
 
-Install **OpenCode 1.19.6** (`opencode-ai`) and **Gemini CLI 0.74.1** (`@google/gemini-cli`) from npm, plus an installed Data package containing the `tools/call` metadata fix in [#45](https://github.com/hpoenixf/fundlix-data/pull/45). With Node 24 and Python 3.12:
+Install only the host you want to replay: **OpenCode 1.19.6** (`opencode-ai`)
+or **Gemini CLI 0.74.1** (`@google/gemini-cli`). Use Data 1.4.0, which includes the
+`tools/call` metadata fix in [#45](https://github.com/hpoenixf/fundlix-data/pull/45),
+with Node 24 and Python 3.12:
 
 ```sh
 python3 examples/replay-mcp-host.py --host opencode \
@@ -130,4 +149,4 @@ python3 examples/replay-mcp-host.py --host gemini \
 
 Use an environment that permits loopback and blocks public egress during replay; proxy variables are a backstop, not an OS guarantee. Each invocation creates a disposable home for each scenario. Only the local read-only `query_data` tool is offered; do not transplant the fixture's trust configuration to a real workspace. After removal, the fresh client must present no Fundlix tool.
 
-With the installed #45 candidate tarball, both hosts returned the bundled 2028-02-29 unit NAV as **1.2345 CNY/share**, kept 2028-03-02 missing with a null observation, and rejected 2028-02-30. OpenCode passed the invalid query to Data and received `FUND_DATA_INVALID_CONTRACT`; Gemini rejected the arguments locally against the date format. Removing registration exposed no tool in either host. The package on npm was not changed, and the results do not replace a live model check in the supported onboarding clients.
+With the installed #45 candidate tarball, both hosts returned the bundled 2028-02-29 unit NAV as **1.2345 CNY/share**, kept 2028-03-02 missing with a null observation, and rejected 2028-02-30. OpenCode passed the invalid query to Data and received `FUND_DATA_INVALID_CONTRACT`; Gemini rejected the arguments locally against the date format. Removing registration exposed no tool in either host. This was a synthetic replay, not a live model check.
