@@ -176,3 +176,58 @@ test('simultaneous cancellation and provider failure cannot leak a vendor error'
     { message: 'FUND_DATA_CANCELLED' }
   );
 });
+
+test('ETF daily closes compare only matching exchange, date, currency, and unadjusted prices', () => {
+  const fund = { market: 'SSE', code: '510300', shareClass: null };
+  const on = '2025-01-06';
+  const closeQuery = { fund, metric: 'close', on, knownBy: null };
+  const left = {
+    fund,
+    metric: 'close',
+    basis: 'close-unadjusted',
+    currency: 'CNY',
+    unit: 'currency-per-share',
+    value: '2.123',
+    observedOn: on,
+    reportPeriodEnd: null,
+    disclosedOn: null,
+    retrievedAt: '2025-01-07T00:00:00.000Z',
+    status: 'available',
+    source: { provider: 'wind', reference: 'synthetic:wind', identityEvidence: 'synthetic' }
+  };
+  const right = {
+    ...left,
+    source: { provider: 'other', reference: 'synthetic:control', identityEvidence: 'synthetic' }
+  };
+  const compare = (other, tolerance) =>
+    compareFundObservations(closeQuery, [left], other, tolerance);
+  assert.equal(compare([right]).status, 'match');
+  assert.equal(compare([{ ...right, value: '2.124' }], '0.001').status, 'match');
+  const delta = compare([{ ...right, value: '2.313' }], '0.001');
+  assert.equal(delta.status, 'conflict');
+  assert.equal(delta.difference, '0.19');
+  assert.equal(delta.left.observation.value, '2.123');
+  assert.equal(delta.right.observation.value, '2.313');
+  assert.equal(delta.synthetic, true);
+  for (const [rows, status] of [
+    [[{ ...right, fund: { ...fund, market: 'SZSE' } }], 'incomplete'],
+    [[{ ...right, observedOn: '2025-01-03' }], 'incomplete'],
+    [[{ ...right, status: 'missing', value: null }], 'incomplete'],
+    [[{ ...right, status: 'forbidden', value: null }], 'incomplete'],
+    [[{ ...right, metric: 'unit-nav', basis: 'per-share-unadjusted' }], 'incomplete'],
+    [[{ ...right, currency: 'USD' }], 'incomparable'],
+    [[], 'incomplete']
+  ]) {
+    const result = compare(rows);
+    assert.equal(result.status, status);
+    assert.equal(result.difference, null);
+  }
+  assert.throws(() => compare([{ ...right, basis: 'close-forward-adjusted' }]), /INVALID_CONTRACT/);
+  for (const value of ['0', '0.000000000000', '-1', '1e-2', 'NaN']) {
+    assert.throws(() => compare([{ ...right, value }]), /INVALID_CONTRACT/);
+    assert.throws(
+      () => compareFundObservations(closeQuery, [{ ...left, value }], [{ ...right, value }]),
+      /INVALID_CONTRACT/
+    );
+  }
+});

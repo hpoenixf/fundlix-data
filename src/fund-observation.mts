@@ -128,7 +128,11 @@ export function fundObservation(raw: unknown) {
       status !== 'missing' &&
       status !== 'forbidden') ||
     (status === 'available'
-      ? typeof x.value !== 'string' || !decimalPattern.test(x.value)
+      ? typeof x.value !== 'string' ||
+        !decimalPattern.test(x.value) ||
+        // Provider close readers require a positive price. Local reconciliation
+        // must reject zero placeholders rather than report false agreement.
+        (m === 'close' && /^0(?:\.0+)?$/.test(x.value))
       : x.value !== null)
   )
     return bad();
