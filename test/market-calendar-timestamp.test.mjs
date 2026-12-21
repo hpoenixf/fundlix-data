@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { FundDataError, readMarketCalendar, readNavDisclosures } from '../src/index.mts';
+
+const day = '2026-01-05';
+const valuationDay = '2026-01-02';
+const cutoff = '2026-01-04T16:00:00Z';
+const time = day + 'T00:00:00+08:00';
+const late = day + 'T00:00:01+08:00';
+const meta = {
+  source: 'synthetic-exchange-notice',
+  revision: 'r1',
+  disclosedOn: day,
+  retrievedAt: '2026-01-06T00:00:00Z'
+};
+const fund = { market: 'CN-OTC', code: '000001', shareClass: 'A' };
+const calendarQuery = { market: 'SSE', from: day, through: day, knownAt: cutoff };
+const navQuery = { fund, from: valuationDay, through: valuationDay, knownAt: cutoff };
+const session = {
+  ...meta, market: 'SSE', timeZone: 'Asia/Shanghai', day, from: day, through: day,
+  status: 'open', closeLocal: '15:00', announcedAt: time
+};
+const disclosure = { ...meta, fund, valuationDay, rule: null, publishedAt: time };
+
+const marker = 'synthetic-input-not-in-error';
+const notText = [
+  undefined, 123, false, [], new Date(time), {
+    get slice() { throw new Error(marker); }
+  }
+];
+
+function rejectField(action, field) {
+  assert.throws(action, (error) => {
+    assert.ok(error instanceof FundDataError);
+    assert.equal(error.code, 'FUND_DATA_INVALID_CONTRACT');
+    assert.equal(error.message, 'FUND_DATA_INVALID_CONTRACT');
+    assert.equal(error.field, field);
+    assert.doesNotMatch(error.stack + JSON.stringify(error), /synthetic-input-not-in-error/);
+    return true;
+  });
+}
+
+test('both cutoffs reject non-string timestamps and impossible Gregorian dates with knownAt', () => {
+  for (const knownAt of [...notText, null, '2026-02-30T00:00:00Z', marker]) {
+    rejectField(() => readMarketCalendar({ ...calendarQuery, knownAt }, []), 'knownAt');
+    rejectField(() => readNavDisclosures({ ...navQuery, knownAt }, []), 'knownAt');
+  }
+});
+
+test('calendar validates announcedAt before any slicing and preserves local disclosure-day matching', () => {
+  for (const announcedAt of [...notText, null, day + 'T24:00:00+08:00', '2026-01-04T23:00:00+08:00']) {
+    rejectField(() => readMarketCalendar(calendarQuery, [{ ...session, announcedAt }]), 'announcedAt');
+  }
+});
+
+test('NAV validates non-null publishedAt before any slicing with a fixed field', () => {
+  for (const publishedAt of [...notText, day + 'T00:00:60+08:00', '2026-01-04T23:00:00+08:00']) {
+    rejectField(() => readNavDisclosures(navQuery, [{ ...disclosure, publishedAt }]), 'publishedAt');
+  }
+});
+
+test('+08:00 cutoffs include the exact instant across UTC midnight but exclude one second later', () => {
+  const laterSession = { ...session, revision: 'r2', announcedAt: late };
+  assert.deepEqual(readMarketCalendar(calendarQuery, [session, laterSession]), [
+    { day, session, status: 'open', history: [session] }
+  ]);
+  assert.deepEqual(readMarketCalendar(calendarQuery, [laterSession]), [
+    { day, session: null, status: 'unknown', history: [] }
+  ]);
+  assert.deepEqual(readNavDisclosures(navQuery, [disclosure, { ...disclosure, publishedAt: late }]), [
+    { day: valuationDay, records: [disclosure] }
+  ]);
+});
+
+test('NAV null remains undisclosed and valid rows for a different fund share class stay excluded', () => {
+  const unknown = { ...disclosure, publishedAt: null };
+  const otherClass = { ...disclosure, fund: { ...fund, shareClass: 'C' } };
+  assert.deepEqual(readNavDisclosures(navQuery, [unknown, otherClass]), [
+    { day: valuationDay, records: [] }
+  ]);
+  assert.deepEqual(readNavDisclosures(navQuery, [unknown, otherClass, disclosure]), [
+    { day: valuationDay, records: [disclosure] }
+  ]);
+});

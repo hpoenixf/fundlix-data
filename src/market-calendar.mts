@@ -1,3 +1,4 @@
+import { FundDataError } from './errors.mts';
 import { fundDay, fundIdentity, type FundIdentity } from './fund-observation.mts';
 import { check, label, publication, sameFund, type Publication } from './research-profile.mts';
 import { range } from './disclosures.mts';
@@ -14,20 +15,40 @@ export type MarketSession = Publication & {
   status: 'open' | 'closed' | 'early-close';
   closeLocal: string | null;
 };
-function instant(t: string) {
-  check(
-    typeof t === 'string' &&
-      fundDay(t.slice(0, 10)) &&
-      /^.{10}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.test(t) &&
-      Number.isFinite(Date.parse(t))
-  );
-  return Date.parse(t);
+type TimestampField = 'knownAt' | 'announcedAt' | 'publishedAt';
+
+function invalidTimestamp(field: TimestampField) {
+  return Object.assign(new FundDataError('FUND_DATA_INVALID_CONTRACT'), { field });
+}
+function timestampText(value: unknown, field: TimestampField) {
+  if (typeof value !== 'string') throw invalidTimestamp(field);
+  return value;
+}
+function instant(value: unknown, field: TimestampField) {
+  const t = timestampText(value, field);
+  if (
+    !fundDay(t.slice(0, 10)) ||
+    !/^.{10}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.test(t)
+  )
+    throw invalidTimestamp(field);
+  const time = Date.parse(t);
+  if (!Number.isFinite(time)) throw invalidTimestamp(field);
+  return time;
+}
+function disclosureTimestamp(
+  value: unknown,
+  field: 'announcedAt' | 'publishedAt',
+  disclosedOn: string
+) {
+  const t = timestampText(value, field);
+  if (disclosedOn !== t.slice(0, 10)) throw invalidTimestamp(field);
+  return t;
 }
 export function readMarketCalendar(
   q: { market: Venue; from: string; through: string; knownAt: string },
   rows: readonly MarketSession[]
 ) {
-  const cutoff = instant(q.knownAt);
+  const cutoff = instant(q.knownAt, 'knownAt');
   check(Object.hasOwn(zones, q.market));
   const byDay = new Map<string, MarketSession[]>();
   for (const r of rows) {
@@ -47,18 +68,19 @@ export function readMarketCalendar(
         ? r.closeLocal === null
         : label(r.closeLocal) && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.closeLocal)
     );
-    check(r.disclosedOn === r.announcedAt.slice(0, 10));
-    if (instant(r.announcedAt) > cutoff) continue;
+    const announcedAt = disclosureTimestamp(r.announcedAt, 'announcedAt', r.disclosedOn);
+    if (instant(announcedAt, 'announcedAt') > cutoff) continue;
     const group = byDay.get(r.day) ?? [];
     group.push(r);
     byDay.set(r.day, group);
   }
   return range(q.from, q.through, 2200).map((day) => {
     const history = (byDay.get(day) ?? []).sort(
-      (a, b) => instant(b.announcedAt) - instant(a.announcedAt)
+      (a, b) => instant(b.announcedAt, 'announcedAt') - instant(a.announcedAt, 'announcedAt')
     );
     const ambiguous =
-      history.length > 1 && instant(history[0].announcedAt) === instant(history[1].announcedAt);
+      history.length > 1 &&
+      instant(history[0].announcedAt, 'announcedAt') === instant(history[1].announcedAt, 'announcedAt');
     const session = ambiguous ? null : (history[0] ?? null);
     return {
       day,
@@ -79,7 +101,7 @@ export function readNavDisclosures(
   rows: readonly NavDisclosure[]
 ) {
   fundIdentity(q.fund);
-  const cutoff = instant(q.knownAt);
+  const cutoff = instant(q.knownAt, 'knownAt');
   const eligible = rows.filter((r) => {
     publication(r);
     check(
@@ -87,11 +109,12 @@ export function readNavDisclosures(
         r.valuationDay <= r.disclosedOn &&
         (r.rule === null || label(r.rule))
     );
-    if (r.publishedAt !== null) check(r.disclosedOn === r.publishedAt.slice(0, 10));
+    const publishedAt =
+      r.publishedAt === null ? null : disclosureTimestamp(r.publishedAt, 'publishedAt', r.disclosedOn);
     return (
       sameFund(fundIdentity(r.fund), q.fund) &&
-      r.publishedAt !== null &&
-      instant(r.publishedAt) <= cutoff
+      publishedAt !== null &&
+      instant(publishedAt, 'publishedAt') <= cutoff
     );
   });
   return range(q.from, q.through).map((day) => ({
