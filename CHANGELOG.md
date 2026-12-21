@@ -1,5 +1,11 @@
 # Changes
 
+## 1.4.1
+
+- Reject zero closing prices in ETF close comparisons. Valid zero observations for other metrics are unchanged ([#47](https://github.com/hpoenixf/fundlix-data/pull/47)).
+- Return `FUND_DATA_INVALID_CONTRACT` with the affected field for invalid exchange-calendar and NAV disclosure timestamps, without echoing the input. Preserve the existing release-time cutoffs and keep unknown NAV publication times unset ([#49](https://github.com/hpoenixf/fundlix-data/pull/49)).
+- These fixes are verified with offline fixtures. No new live vendor coverage or same-day Wind and HiThink reconciliation is claimed.
+
 ## 1.4.0
 
 - Select dated fund profiles, original NAV and event records, benchmark levels, raw FX quotes, monthly CSI 300 PE and historical constituent files.
