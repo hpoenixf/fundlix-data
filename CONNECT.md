@@ -4,14 +4,24 @@
 
 Start with the question. SOFR, CPI-U and exchange rates work without an account. A single US closing price needs one market data provider. Comparing two quotes requires both providers.
 
-## Copy this prompt into Codex or Claude Code
+## Start with “Is this a fund NAV or a closing price?”
+
+This first example uses fictional records in the package. No data key, model account or market data API is needed for the [terminal walkthrough](#1-try-one-local-observation). Or copy this into Codex or Claude Code:
+
+```text
+Use the bundled offline example in @fundlix/data 1.4.1. What was the example unit NAV on 2028-02-29, and why can't the closing price in the same fixture substitute for it?
+Install the pinned package in a fresh directory, then run ./node_modules/.bin/fundlix-data. Read only its local fixture. Do not contact data vendors or ask me to configure a key.
+Report the value, metric, date and source type. Say explicitly that it is a synthetic example, not actual fund data.
+```
+
+### Copy this prompt when you want to query real data
 
 Replace the first line with your question. Keep secrets out of the conversation.
 
 ```text
 Check the US ten-year Treasury yield for 2025-01-02 using the data vintage available on 2025-01-06.
 
-Help me run this one read-only task with @fundlix/data 1.4.0.
+Help me run this one read-only task with @fundlix/data 1.4.1.
 Check Node and the installed version. If absent, install that exact version in a fresh temporary directory.
 Run the offline sample and --help. Read CONNECT.md in the installed package.
 Identify the source, required rights and any keyless option. Check only whether the required variables are set.
@@ -33,20 +43,20 @@ Confirm the date first. Use Alpha Vantage and Twelve Data once each, with zero t
 Preserve the exact difference. If either side is missing, report incomplete.
 ```
 
-## 1. Try a public observation
+## 1. Try one local observation
 
 Use Node.js 24.24.0 in an empty directory. Skip initialization in an existing project.
 
 ```sh
 node --version
 npm init -y
-npm install --save-exact @fundlix/data@1.4.0
-npx fundlix-data
-npx fundlix-data --help
-npx fundlix-data sofr --on 2025-01-02
+npm install --save-exact --ignore-scripts @fundlix/data@1.4.1
+./node_modules/.bin/fundlix-data
 ```
 
-The offline result contains `synthetic`. Only the last command contacts the New York Fed. Check for `available`, series `SOFR` and the requested effective date in `observedOn`. For a monthly CPI-U index, try `npx fundlix-data cpi-u --month 2025-01` within the public rolling window. For exchange rates try `npx fundlix-data boc-usd-cad --on 2025-01-02`.
+Look for unit NAV `1.2345` on 2028-02-29 and `observation.source.reference: synthetic:unit-nav`. Only installation contacts npm. The sample reads bundled data and does not prove vendor access or live market-data authorization.
+
+**Want one real public observation next?** `./node_modules/.bin/fundlix-data sofr --on 2025-01-02` contacts the New York Fed, without a key. Check `available`, series `SOFR`, and the requested effective date in `observedOn`. You can also try `cpi-u --month 2025-01` (within the public rolling window) or `boc-usd-cad --on 2025-01-02`. Skip this optional step if you only want to verify installation.
 
 ## 2. Find the right credential
 

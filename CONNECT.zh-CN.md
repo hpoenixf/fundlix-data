@@ -4,14 +4,24 @@
 
 先选一个你要回答的问题。查隔夜利率、美国 CPI 或汇率可以跳过注册。查 SPY 收盘价只需一家行情源。只有核对两个报价才需要两枚 Key。
 
-## 复制给 Codex 或 Claude Code
+## 先试「这是基金净值，还是场内收盘价？」
+
+这道题用包里的虚构数据。[直接在终端试](#1-先在本机试一条)不需要数据 Key 或模型账户。你也可以把下面这段复制给已有的 Codex 或 Claude Code：
+
+```text
+用 @fundlix/data 1.4.1 自带的离线样例回答：2028-02-29 的单位净值是多少？为什么不能拿同一份样例里的场内收盘价替代？
+在空目录安装固定版本后运行 ./node_modules/.bin/fundlix-data，只读本机样例；不要访问数据供应商或提示我配置 Key。
+报告数值、指标、日期和来源类型，并明确这是 synthetic 样例，不是实际基金净值。
+```
+
+### 准备查真实数据时，再复制这段
 
 把第一行换成自己的问题即可。不要在对话里附上 Key。
 
 ```text
 我想查询 2025-01-02 的美国十年期国债收益率，按 2025-01-06 当时可见的数据核对。
 
-请用 @fundlix/data 1.4.0 帮我在当前项目完成这一个只读任务。
+请用 @fundlix/data 1.4.1 帮我在当前项目完成这一个只读任务。
 先检查 Node 版本和现有依赖。若未安装，在新的临时目录安装固定版本，运行离线样例和 --help。
 阅读包内 CONNECT.zh-CN.md，说明需要哪个来源、什么权限、是否有免 Key 方案。
 只检查相关环境变量有没有值。缺少时给我官方申请链接、菜单位置和变量名，
@@ -31,20 +41,20 @@
 默认零容差，保留原始差额。一边缺失就报告 incomplete，不用其他交易日代替。
 ```
 
-## 1. 不注册，先验证安装
+## 1. 先在本机试一条
 
-推荐 Node.js 24.24.0。在空目录运行以下命令。已有项目可跳过初始化。
+推荐 Node.js 24.24.0。在空目录运行；已有项目可以跳过初始化。
 
 ```sh
 node --version
 npm init -y
-npm install --save-exact @fundlix/data@1.4.0
-npx fundlix-data
-npx fundlix-data --help
-npx fundlix-data sofr --on 2025-01-02
+npm install --save-exact --ignore-scripts @fundlix/data@1.4.1
+./node_modules/.bin/fundlix-data
 ```
 
-默认样例里应出现 `synthetic`，只证明本地程序能运行。最后一条命令访问纽约联储，检查 `status` 为 `available`、`series` 为 `SOFR`、`observedOn` 为请求日。想查美国 CPI-U 月度指数，可运行 `npx fundlix-data cpi-u --month 2025-01`。该接口只提供滚动窗口。汇率可用 `npx fundlix-data boc-usd-cad --on 2025-01-02`。
+应看到 2028-02-29 的单位净值 `1.2345`，`observation.source.reference` 为 `synthetic:unit-nav`。安装从 npm 下载，最后一条命令只读包内样例，不访问数据供应商。它不证明任何实盘行情或授权可用。
+
+**想试一条真实公开数据？** `./node_modules/.bin/fundlix-data sofr --on 2025-01-02` 会访问纽约联储，不需要 Key。核对 `status` 为 `available`、`series` 为 `SOFR`、`observedOn` 为请求日。也可用 `cpi-u --month 2025-01`（公开滚动窗口）或 `boc-usd-cad --on 2025-01-02`。若只想验安装，跳过这一步。
 
 ## 2. 按任务找 Key
 
