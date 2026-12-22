@@ -1,6 +1,6 @@
 # Fundlix Data
 
-[中文指南](README.zh-CN.md) · [Changes](CHANGELOG.md) · [2.0 roadmap](https://github.com/hpoenixf/fundlix/issues/481)
+[中文指南](README.zh-CN.md) · [Changes](CHANGELOG.md) · [2.0 roadmap](https://github.com/hpoenixf/fundlix/issues/481) · [Contribute](CONTRIBUTING.md)
 
 [Connect your first data source · Find API keys · Copy a prompt](CONNECT.md)
 
@@ -124,4 +124,4 @@ After building this checkout, run `node examples/research.mjs` to inspect [synth
 
 ## Claim a starter issue
 
-Comment `claim` on an open, unassigned `good first issue`. Start when your name appears under Assignees. Each person can hold one open starter in this repository. Assigned issues, issues with linked work, and tasks without the starter label are not assigned automatically.
+Comment `claim` on an open, unassigned `good first issue`. Start when your name appears under Assignees. Each person can hold one open starter in this repository. The first eligible request processed wins; an old claim comment does not reserve the issue. Assigned issues, issues with linked work, and tasks without the starter label are not assigned automatically.

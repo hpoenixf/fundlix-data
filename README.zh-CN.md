@@ -1,6 +1,6 @@
 # Fundlix Data · 独立数据包
 
-[English](README.md) · [变更记录](CHANGELOG.md)
+[English](README.md) · [变更记录](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md)
 
 [新手接入指南 · 去哪里找 Key · 复制给 Codex 的 Prompt](CONNECT.zh-CN.md)
 
@@ -199,4 +199,4 @@ const historical = await readHiThinkHoldings({
 
 ## 认领新人任务
 
-在未分配、开放的 `good first issue` 下单独回复 `claim`；当 Assignees 显示你的用户名即可开始。每人在本仓同时只认领一个新人任务。已有人负责、相关 PR 正在做、或没有新人标签的任务不会被自动分配。
+在未分配、开放的 `good first issue` 下单独回复 `claim`；当 Assignees 显示你的用户名即可开始。每人在本仓同时只认领一个新人任务。以最先处理成功的认领为准，旧留言不会占位。已有人负责、相关 PR 正在做、或没有新人标签的任务不会被自动分配。
