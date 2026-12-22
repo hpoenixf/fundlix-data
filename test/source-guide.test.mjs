@@ -58,3 +58,38 @@ test('offline CLI rejects provider and secret access', () => {
   assert.equal(findRoute('sofr').route.accountRequired, false);
   assert.equal(findRoute('hithink-nav').route.accountRequired, true);
 });
+
+test('two public route IDs guide the next explicit read without promising a value', () => {
+  const examples = [
+    ['cpi-u', ['api.bls.gov'], 'unavailable', 'index (1982-84=100)'],
+    ['check-eur-usd', ['data-api.ecb.europa.eu', 'api.statistiken.bundesbank.de'], 'incomplete', 'USD per 1 EUR']
+  ];
+  // Return service failures locally: even a supported keyless route is not evidence of a data read.
+  const mock = `globalThis.fetch=async(url,init)=>{
+    if (init.credentials !== 'omit') throw Error('unexpected credential mode');
+    console.error(new URL(url).hostname);
+    return new Response(null,{status:503});
+  };`;
+  for (const [id, hosts, unavailable, unit] of examples) {
+    const lookup = findRoute(id);
+    assert.equal(lookup.status, 'supported');
+    assert.equal(lookup.offline, true);
+    assert.equal(lookup.route.accountRequired, false);
+    assert.equal(lookup.route.permission, 'public');
+    assert.deepEqual(lookup.route.variables, []);
+    const [bin, ...args] = lookup.route.next.split(' ');
+    assert.equal(bin, 'fundlix-data');
+    assert.equal(args[0], id);
+    const res = spawnSync(process.execPath, [
+      '--import', 'data:text/javascript,' + encodeURIComponent(mock), 'src/cli.mts', ...args
+    ], { encoding: 'utf8', env: {} });
+    assert.equal(res.status, 1);
+    assert.deepEqual(res.stderr.trim().split(/\r?\n/).sort(), [...hosts].sort());
+    const result = JSON.parse(res.stdout);
+    assert.equal(result.status, unavailable);
+    assert.equal(result.unit, unit);
+  }
+  for (const q of ['US inflation rate', 'ECB EUR per USD reference rate', 'cpi-u check-eur-usd']) {
+    assert.equal(findRoute(q).status, 'unsupported');
+  }
+});

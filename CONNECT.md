@@ -132,8 +132,12 @@ Run `fundlix-data route` for the supported spellings and `fundlix-data route "Wi
 | Ask with `fundlix-data route` | Entry | Official guide | Key name |
 | --- | --- | --- | --- |
 | SOFR | standalone | https://www.newyorkfed.org/markets/reference-rates/sofr | — |
+| US CPI-U index | standalone | https://data.bls.gov/timeseries/CUUR0000SA0 | — |
+| ECB USD per EUR reference rate | standalone | https://data.ecb.europa.eu/ | — |
 | HiThink OTC fund unit NAV | standalone | https://fuyao.aicubes.cn/admin/ | HITHINK_FINANCE_API_KEY |
 | Wind unadjusted close | fundlix-host | https://aifinmarket.wind.com.cn/#/user/overview | WIND_API_KEY |
 | Bank of Canada USD/CAD | standalone | https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/ | — |
+
+Try `fundlix-data route cpi-u` or `fundlix-data route check-eur-usd` offline. Only running the returned `next` command needs internet access. CPI-U is the monthly, unadjusted US index (1982–84 = 100), not an inflation percentage; a month outside the public window may be missing. The exchange rate is USD per euro. The ECB and Bundesbank distribute the **same fixing**: agreement is a channel check, not two independent prices.
 
 Only run a returned command after reviewing its source, entitlements and date. For the HiThink example set THSCODE in your shell to an independently verified OTC A-share-class identifier with suffix, in CNY. The supplied command uses September 30, 2026. Wind links to the Fundlix host. The standalone package does not run Wind.
