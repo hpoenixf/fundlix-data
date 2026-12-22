@@ -196,3 +196,7 @@ const historical = await readHiThinkHoldings({
 在源码目录运行 `npm ci --ignore-scripts`、`npm run build` 和 `node examples/research.mjs`。示例使用[合成记录](examples/research-inputs.mjs)，不联网。可查看基金份额和费率原表字段、净值与分红拆分事件、合同基准、汇率报价、月末市盈率、历史成分、Wind 收盘价、交易日历和披露时间。居民消费价格、消费支出和工资按各自的统计口径查询。
 
 查询保留来源、版本、缺口和当时已知的记录。收益、分位、汇率归因、持仓偏离和家庭预算由宿主计算。详见 [SDK 字段](API.md#local-research-from-versioned-disclosures)和[公开来源核对记录](https://github.com/hpoenixf/fundlix-data/blob/main/RESEARCH-CHECKS.md)。
+
+## 认领新人任务
+
+在未分配、开放的 `good first issue` 下单独回复 `claim`；当 Assignees 显示你的用户名即可开始。每人在本仓同时只认领一个新人任务。已有人负责、相关 PR 正在做、或没有新人标签的任务不会被自动分配。
