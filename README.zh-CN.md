@@ -1,6 +1,6 @@
 # Fundlix Data · 独立数据包
 
-[English](README.md) · [变更记录](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md)
+[English](README.md) · [变更记录](CHANGELOG.md) · [参与贡献](https://github.com/hpoenixf/fundlix-data/blob/main/CONTRIBUTING.md)
 
 [新手接入指南 · 去哪里找 Key · 复制给 Codex 的 Prompt](CONNECT.zh-CN.md)
 
