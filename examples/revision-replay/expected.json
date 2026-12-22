@@ -1,0 +1,70 @@
+{
+  "inputSha256": "a1aa2b881d4116f3568f58ca6e537bcec712228b75b0810c34250c56463ffb81",
+  "outcomes": [
+    {
+      "id": "before-first",
+      "status": "unavailable",
+      "reason": "not-published-by-cutoff",
+      "selected": [],
+      "forbidden": [
+        "atlas-v1",
+        "atlas-v2"
+      ]
+    },
+    {
+      "id": "after-first",
+      "status": "selected",
+      "reason": "latest-eligible-revision",
+      "selected": [
+        "atlas-v1"
+      ],
+      "forbidden": [
+        "atlas-v2"
+      ]
+    },
+    {
+      "id": "after-revision",
+      "status": "selected",
+      "reason": "latest-eligible-revision",
+      "selected": [
+        "atlas-v2"
+      ],
+      "forbidden": [
+        "atlas-v1"
+      ]
+    },
+    {
+      "id": "same-origin-reprint",
+      "status": "not-independent",
+      "reason": "shared-lineage",
+      "selected": [
+        "atlas-v1"
+      ],
+      "forbidden": [
+        "atlas-v2",
+        "beacon-copy-v1"
+      ]
+    },
+    {
+      "id": "unit-conflict",
+      "status": "not-comparable",
+      "reason": "unit-conflict",
+      "selected": [
+        "atlas-v1"
+      ],
+      "forbidden": [
+        "atlas-v2",
+        "beacon-unit-v1"
+      ]
+    },
+    {
+      "id": "availability-unknown",
+      "status": "indeterminate",
+      "reason": "availability-time-unknown",
+      "selected": [],
+      "forbidden": [
+        "beacon-unknown-v1"
+      ]
+    }
+  ]
+}

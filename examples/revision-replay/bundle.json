@@ -1,0 +1,159 @@
+{
+  "schema": "synthetic-revision-snapshots@1",
+  "synthetic": true,
+  "clock": "frozen; no current-time or source network reads",
+  "sources": [
+    {
+      "id": "atlas",
+      "timeZone": "Asia/Shanghai",
+      "description": "Fictional origin bulletin for training only."
+    },
+    {
+      "id": "beacon",
+      "timeZone": "Asia/Shanghai",
+      "description": "Fictional publisher; the reprint names the same Atlas lineage. Other examples represent a separate survey."
+    }
+  ],
+  "observations": [
+    {
+      "id": "atlas-v1",
+      "stream": "atlas/nav",
+      "source": "atlas",
+      "lineage": "atlas-survey",
+      "revision": "v1",
+      "sequence": 1,
+      "observationDate": "2030-01-07",
+      "publishedAt": "2030-01-08T09:00:00+08:00",
+      "availableAt": "2030-01-08T09:10:00+08:00",
+      "unit": "CNY/share",
+      "value": "1.2000"
+    },
+    {
+      "id": "atlas-v2",
+      "stream": "atlas/nav",
+      "source": "atlas",
+      "lineage": "atlas-survey",
+      "revision": "v2",
+      "sequence": 2,
+      "observationDate": "2030-01-07",
+      "publishedAt": "2030-01-09T09:00:00+08:00",
+      "availableAt": "2030-01-09T09:10:00+08:00",
+      "unit": "CNY/share",
+      "value": "1.2500"
+    },
+    {
+      "id": "beacon-copy-v1",
+      "stream": "beacon/reprint",
+      "source": "beacon",
+      "lineage": "atlas-survey",
+      "revision": "v1",
+      "sequence": 1,
+      "observationDate": "2030-01-07",
+      "publishedAt": "2030-01-08T10:00:00+08:00",
+      "availableAt": "2030-01-08T10:05:00+08:00",
+      "unit": "CNY/share",
+      "value": "1.2000"
+    },
+    {
+      "id": "beacon-unit-v1",
+      "stream": "beacon/index",
+      "source": "beacon",
+      "lineage": "beacon-survey",
+      "revision": "v1",
+      "sequence": 1,
+      "observationDate": "2030-01-07",
+      "publishedAt": "2030-01-08T09:30:00+08:00",
+      "availableAt": "2030-01-08T09:31:00+08:00",
+      "unit": "index-points",
+      "value": "120.00"
+    },
+    {
+      "id": "beacon-unknown-v1",
+      "stream": "beacon/embargo",
+      "source": "beacon",
+      "lineage": "beacon-survey",
+      "revision": "v1",
+      "sequence": 1,
+      "observationDate": "2030-01-07",
+      "publishedAt": "2030-01-08T09:30:00+08:00",
+      "availableAt": null,
+      "unit": "CNY/share",
+      "value": "1.2100"
+    }
+  ],
+  "cases": [
+    {
+      "id": "before-first",
+      "asOf": "2030-01-07T17:00:00+08:00",
+      "observationDate": "2030-01-07",
+      "expectedUnit": "CNY/share",
+      "primaryStream": "atlas/nav",
+      "comparisonStream": null,
+      "inspectIds": [
+        "atlas-v1",
+        "atlas-v2"
+      ]
+    },
+    {
+      "id": "after-first",
+      "asOf": "2030-01-08T11:00:00+08:00",
+      "observationDate": "2030-01-07",
+      "expectedUnit": "CNY/share",
+      "primaryStream": "atlas/nav",
+      "comparisonStream": null,
+      "inspectIds": [
+        "atlas-v1",
+        "atlas-v2"
+      ]
+    },
+    {
+      "id": "after-revision",
+      "asOf": "2030-01-09T09:10:00+08:00",
+      "observationDate": "2030-01-07",
+      "expectedUnit": "CNY/share",
+      "primaryStream": "atlas/nav",
+      "comparisonStream": null,
+      "inspectIds": [
+        "atlas-v1",
+        "atlas-v2"
+      ]
+    },
+    {
+      "id": "same-origin-reprint",
+      "asOf": "2030-01-08T11:00:00+08:00",
+      "observationDate": "2030-01-07",
+      "expectedUnit": "CNY/share",
+      "primaryStream": "atlas/nav",
+      "comparisonStream": "beacon/reprint",
+      "inspectIds": [
+        "atlas-v1",
+        "atlas-v2",
+        "beacon-copy-v1"
+      ]
+    },
+    {
+      "id": "unit-conflict",
+      "asOf": "2030-01-08T11:00:00+08:00",
+      "observationDate": "2030-01-07",
+      "expectedUnit": "CNY/share",
+      "primaryStream": "atlas/nav",
+      "comparisonStream": "beacon/index",
+      "inspectIds": [
+        "atlas-v1",
+        "atlas-v2",
+        "beacon-unit-v1"
+      ]
+    },
+    {
+      "id": "availability-unknown",
+      "asOf": "2030-01-08T11:00:00+08:00",
+      "observationDate": "2030-01-07",
+      "expectedUnit": "CNY/share",
+      "primaryStream": "beacon/embargo",
+      "comparisonStream": null,
+      "inspectIds": [
+        "beacon-unknown-v1"
+      ]
+    }
+  ]
+}
