@@ -27,6 +27,21 @@ test('both language guides agree with the same catalog for each advertised examp
     }
   }
 });
+test('both connection guides use the project-local binary for route discovery', () => {
+  for (const [name, question] of [
+    ['CONNECT.md', 'Wind unadjusted close'],
+    ['CONNECT.zh-CN.md', '同花顺场外基金单位净值']
+  ]) {
+    const guide = readFileSync(name, 'utf8');
+    assert.ok(!/`fundlix-data route(?:[ `])/u.test(guide), name + ' uses a bare executable');
+    for (const args of ['', ' "' + question + '"', ' sofr', ' cpi-u', ' check-eur-usd']) {
+      assert.ok(guide.includes('`./node_modules/.bin/fundlix-data route' + args + '`'), name);
+    }
+    assert.match(guide, /1\.4\.1[^\n]*`unsupported`/u, name);
+    assert.ok(guide.includes('`--help`'), name);
+    assert.ok(guide.includes('`next`') && guide.includes('`./node_modules/.bin/fundlix-data`'), name);
+  }
+});
 test('mixed and unknown requests do not guess an entitlement or echo input', () => {
   assert.equal(findRoute('  wind  未复权收盘价 ').route.entry, 'fundlix-host');
   for (const q of ['Wind NAV', 'SOFR & Wind', 'yesterday', '', 'private-input']) {
