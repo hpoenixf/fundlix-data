@@ -121,3 +121,7 @@ See the [dated manager disclosure checks](README.zh-CN.md#来源核对记录) fo
 ## Inspect versioned research inputs
 
 After building this checkout, run `node examples/research.mjs` to inspect [synthetic local records](examples/research-inputs.mjs). The [SDK guide](API.md#local-research-from-versioned-disclosures) covers share terms, original NAV and benchmark histories, FX quotes, index files, Wind close projections, calendars and Chinese public statistics. The output keeps publication and effective dates, revisions and gaps separate. No provider account is needed for this walkthrough.
+
+## Claim a starter issue
+
+Comment `claim` on an open, unassigned `good first issue`. Start when your name appears under Assignees. Each person can hold one open starter in this repository. The first eligible request processed wins; an old claim comment does not reserve the issue. Assigned issues, issues with linked work, and tasks without the starter label are not assigned automatically.
