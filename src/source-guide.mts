@@ -12,6 +12,28 @@ export const routes = [
     next: 'fundlix-data sofr --on 2025-01-02'
   },
   {
+    id: 'cpi-u',
+    questions: ['US CPI-U index', '美国 CPI-U 指数'],
+    entry: 'standalone',
+    metric: 'us-monthly-unadjusted-cpi-u-index',
+    accountRequired: false,
+    permission: 'public',
+    variables: [],
+    official: 'https://data.bls.gov/timeseries/CUUR0000SA0',
+    next: 'fundlix-data cpi-u --month 2026-01'
+  },
+  {
+    id: 'check-eur-usd',
+    questions: ['ECB USD per EUR reference rate', '欧洲央行每欧元兑美元参考汇率'],
+    entry: 'standalone',
+    metric: 'usd-per-eur-one-ecb-fixing',
+    accountRequired: false,
+    permission: 'public',
+    variables: [],
+    official: 'https://data.ecb.europa.eu/',
+    next: 'fundlix-data check-eur-usd --on 2026-01-05'
+  },
+  {
     id: 'hithink-nav',
     questions: [
       'HiThink OTC fund unit NAV',

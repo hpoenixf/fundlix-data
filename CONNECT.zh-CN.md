@@ -136,8 +136,12 @@ This product uses the FRED® API but is not endorsed or certified by the Federal
 | 传给 `fundlix-data route` 的问法 | 入口 | 官方指引 | 密钥变量名 |
 | --- | --- | --- | --- |
 | 查询 SOFR | standalone | https://www.newyorkfed.org/markets/reference-rates/sofr | — |
+| 美国 CPI-U 指数 | standalone | https://data.bls.gov/timeseries/CUUR0000SA0 | — |
+| 欧洲央行每欧元兑美元参考汇率 | standalone | https://data.ecb.europa.eu/ | — |
 | 同花顺场外基金单位净值 | standalone | https://fuyao.aicubes.cn/admin/ | HITHINK_FINANCE_API_KEY |
 | Wind 未复权收盘价 | fundlix-host | https://aifinmarket.wind.com.cn/#/user/overview | WIND_API_KEY |
 | 加拿大央行美元兑加元 | standalone | https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/ | — |
+
+离线运行 `fundlix-data route cpi-u` 或 `fundlix-data route check-eur-usd` 找入口。只有另行执行返回的 `next` 命令才会联网。美国 CPI-U 是未经季调的月度指数（1982–84 = 100），不是通胀百分比；超出公开数据窗口的月份可能缺失。汇率单位是每欧元兑多少美元。欧洲央行和德国央行分发的是**同一个定盘值**，比对一致只能说明两个渠道相符，不是两份独立报价。
 
 另行核对权限和日期后再运行返回的命令。同花顺示例需先在终端设置 THSCODE，填写已核实的场外人民币 A 类完整代码及后缀，示例日期为 2026 年 9 月 30 日。Wind 只返回主仓入口，独立包不会执行 Wind 命令。
