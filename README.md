@@ -1,6 +1,6 @@
 # Fundlix Data
 
-[中文指南](README.zh-CN.md) · [Changes](CHANGELOG.md) · [2.0 roadmap](https://github.com/hpoenixf/fundlix/issues/481) · [Contribute](CONTRIBUTING.md)
+[中文指南](README.zh-CN.md) · [Changes](CHANGELOG.md) · [2.0 roadmap](https://github.com/hpoenixf/fundlix/issues/481) · [Contribute](https://github.com/hpoenixf/fundlix-data/blob/main/CONTRIBUTING.md)
 
 [Connect your first data source · Find API keys · Copy a prompt](CONNECT.md)
 
