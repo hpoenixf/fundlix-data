@@ -12,10 +12,14 @@ Version 1.3.0 adds Node 25.9 support, optional Alpaca IEX daily bars and a separ
 
 Version 1.2.0 introduced the `fundlix-data-mcp` stdio server. It exposes discovery, descriptions, the synthetic offline example and caller-supplied local observations. It makes no network requests by default and has no MCP SDK runtime dependency. An explicit `--public-sofr` flag enables only the public New York Fed SOFR series. See the [MCP setup and tool contract](MCP.md).
 
+In your project, install the current stable release from npm. `--save-exact` records the resolved version in your dependencies.
+
 ```sh
-npm install --save-exact @fundlix/data@1.4.0
-npx fundlix-data
+npm install --save-exact --ignore-scripts @fundlix/data@latest
+./node_modules/.bin/fundlix-data
 ```
+
+For a reproducible example, run `npm install --save-exact --ignore-scripts @fundlix/data@1.4.1` instead. Installation needs npm access; the demo does not.
 
 The sample selects a synthetic unit NAV of `1.2345` for 2028-02-29. Check the metric, observation date and source together: the closing price in the same fixture is **not** the NAV. This command makes no vendor request. Live HiThink NAV reconciliation with the fund manager is still pending.
 
@@ -66,10 +70,10 @@ cd fundlix-data
 npm ci --ignore-scripts
 npm test
 npm run verify:package
-npm pack --ignore-scripts
+tarball="$PWD/$(npm pack --ignore-scripts)"
 mkdir ../fundlix-consumer && cd ../fundlix-consumer
 npm init -y
-npm install --offline --ignore-scripts ../fundlix-data/fundlix-data-1.4.0.tgz
+npm install --offline --ignore-scripts "$tarball"
 ./node_modules/.bin/fundlix-data
 ```
 
