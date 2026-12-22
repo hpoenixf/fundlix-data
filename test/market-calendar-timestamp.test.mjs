@@ -82,3 +82,56 @@ test('NAV null remains undisclosed and valid rows for a different fund share cla
     { day: valuationDay, records: [disclosure] }
   ]);
 });
+
+test('calendar and NAV require the same known, bounded offsets at all cutoff inputs', () => {
+  for (const offset of ['+23:59', '-23:59', '+14:01', '-14:01', '-00:00']) {
+    const invalid = day + 'T00:00:00' + offset;
+    rejectField(() => readMarketCalendar({ ...calendarQuery, knownAt: invalid }, []), 'knownAt');
+    rejectField(() => readNavDisclosures({ ...navQuery, knownAt: invalid }, []), 'knownAt');
+    rejectField(
+      () => readMarketCalendar(calendarQuery, [{ ...session, announcedAt: invalid }]),
+      'announcedAt'
+    );
+    rejectField(
+      () => readNavDisclosures(navQuery, [{ ...disclosure, publishedAt: invalid }]),
+      'publishedAt'
+    );
+  }
+});
+
+test('an impossible offset cannot make a later release appear available at the cutoff', () => {
+  const before = '2026-01-04T09:59:00Z';
+  const valid = day + 'T00:00:00+14:00';
+  const impossible = day + 'T00:00:00+14:01';
+  const cq = { ...calendarQuery, knownAt: before };
+  const nq = { ...navQuery, knownAt: before };
+  assert.equal(readMarketCalendar(cq, [{ ...session, announcedAt: valid }])[0].status, 'unknown');
+  assert.deepEqual(readNavDisclosures(nq, [{ ...disclosure, publishedAt: valid }])[0].records, []);
+  rejectField(
+    () => readMarketCalendar(cq, [{ ...session, announcedAt: impossible }]),
+    'announcedAt'
+  );
+  rejectField(
+    () => readNavDisclosures(nq, [{ ...disclosure, publishedAt: impossible }]),
+    'publishedAt'
+  );
+});
+
+test('explicit UTC and permitted signed boundary offsets retain exact-cutoff eligibility', () => {
+  for (const offset of ['Z', '+00:00', '+14:00', '-14:00']) {
+    const publishedAt = day + 'T00:00:00' + offset;
+    const equivalentUtc = new Date(publishedAt).toISOString();
+    const item = { ...session, announcedAt: publishedAt };
+    const document = { ...disclosure, publishedAt };
+    for (const knownAt of [publishedAt, equivalentUtc]) {
+      assert.equal(
+        readMarketCalendar({ ...calendarQuery, knownAt }, [item])[0].status,
+        'open'
+      );
+      assert.deepEqual(
+        readNavDisclosures({ ...navQuery, knownAt }, [document])[0].records,
+        [document]
+      );
+    }
+  }
+});
