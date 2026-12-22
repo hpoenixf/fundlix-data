@@ -28,7 +28,8 @@ function instant(value: unknown, field: TimestampField) {
   const t = timestampText(value, field);
   if (
     !fundDay(t.slice(0, 10)) ||
-    !/^.{10}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.test(t)
+    t.endsWith('-00:00') ||
+    !/^.{10}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))$/.test(t)
   )
     throw invalidTimestamp(field);
   const time = Date.parse(t);
