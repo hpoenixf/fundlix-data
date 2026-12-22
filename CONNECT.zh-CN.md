@@ -131,9 +131,9 @@ This product uses the FRED® API but is not endorsed or certified by the Federal
 
 ## 离线找入口
 
-`fundlix-data route` 展示支持的问法，`fundlix-data route "同花顺场外基金单位净值"` 查询单个入口。查询不读取密钥，不发请求。不支持的问法返回 `unsupported`，退出码为 1。默认演示使用合成数据。场内收盘价不能代替场外单位净值。
+在第 1 步安装了固定版本的项目目录中，`./node_modules/.bin/fundlix-data route` 展示支持的问法，`./node_modules/.bin/fundlix-data route "同花顺场外基金单位净值"` 查询单个入口。查询不读取密钥，不发请求。不支持的问法返回 `unsupported`，退出码为 1。默认演示使用合成数据。场内收盘价不能代替场外单位净值。
 
-| 传给 `fundlix-data route` 的问法 | 入口 | 官方指引 | 密钥变量名 |
+| 传给 `./node_modules/.bin/fundlix-data route` 的问法 | 入口 | 官方指引 | 密钥变量名 |
 | --- | --- | --- | --- |
 | 查询 SOFR | standalone | https://www.newyorkfed.org/markets/reference-rates/sofr | — |
 | 美国 CPI-U 指数 | standalone | https://data.bls.gov/timeseries/CUUR0000SA0 | — |
@@ -142,6 +142,6 @@ This product uses the FRED® API but is not endorsed or certified by the Federal
 | Wind 未复权收盘价 | fundlix-host | https://aifinmarket.wind.com.cn/#/user/overview | WIND_API_KEY |
 | 加拿大央行美元兑加元 | standalone | https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/ | — |
 
-离线运行 `fundlix-data route cpi-u` 或 `fundlix-data route check-eur-usd` 找入口。只有另行执行返回的 `next` 命令才会联网。美国 CPI-U 是未经季调的月度指数（1982–84 = 100），不是通胀百分比；超出公开数据窗口的月份可能缺失。汇率单位是每欧元兑多少美元。欧洲央行和德国央行分发的是**同一个定盘值**，比对一致只能说明两个渠道相符，不是两份独立报价。
+使用固定版本 1.4.1 时，可先离线运行 `./node_modules/.bin/fundlix-data route sofr`。表中还包括当前源码新增的 CPI-U、欧元兑美元渠道比对入口。安装包含这两个入口的新版本后，可离线运行 `./node_modules/.bin/fundlix-data route cpi-u` 或 `./node_modules/.bin/fundlix-data route check-eur-usd`。1.4.1 的 route 目录对这两项返回 `unsupported`；但该版本已包含直接查询命令 `cpi-u` 和 `check-eur-usd`（见 `--help`）。对于 standalone 入口，返回的 `next` 是命令模板。将开头的可执行文件名替换为 `./node_modules/.bin/fundlix-data`，直接使用当前项目已安装的版本，无需全局安装或查找时再次下载。只有另行执行数据查询才会联网；Wind 的宿主链接是阅读材料，不是独立 CLI 命令。美国 CPI-U 是未经季调的月度指数（1982–84 = 100），不是通胀百分比；超出公开数据窗口的月份可能缺失。汇率单位是每欧元兑多少美元。欧洲央行和德国央行分发的是**同一个定盘值**，比对一致只能说明两个渠道相符，不是两份独立报价。
 
 另行核对权限和日期后再运行返回的命令。同花顺示例需先在终端设置 THSCODE，填写已核实的场外人民币 A 类完整代码及后缀，示例日期为 2026 年 9 月 30 日。Wind 只返回主仓入口，独立包不会执行 Wind 命令。

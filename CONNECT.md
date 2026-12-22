@@ -127,9 +127,9 @@ Check [plan coverage](https://docs.alpaca.markets/us/docs/about-market-data-api)
 
 ## Find an entry offline
 
-Run `fundlix-data route` for the supported spellings and `fundlix-data route "Wind unadjusted close"` for one match. The lookup reads no keys and sends no requests. Unknown questions return `unsupported` (exit 1). The default synthetic demo is not market data. An exchange close cannot replace unit NAV.
+From the project where you installed the pinned package in step 1, run `./node_modules/.bin/fundlix-data route` for the supported spellings and `./node_modules/.bin/fundlix-data route "Wind unadjusted close"` for one match. The lookup reads no keys and sends no requests. Unknown questions return `unsupported` (exit 1). The default synthetic demo is not market data. An exchange close cannot replace unit NAV.
 
-| Ask with `fundlix-data route` | Entry | Official guide | Key name |
+| Ask with `./node_modules/.bin/fundlix-data route` | Entry | Official guide | Key name |
 | --- | --- | --- | --- |
 | SOFR | standalone | https://www.newyorkfed.org/markets/reference-rates/sofr | — |
 | US CPI-U index | standalone | https://data.bls.gov/timeseries/CUUR0000SA0 | — |
@@ -138,6 +138,6 @@ Run `fundlix-data route` for the supported spellings and `fundlix-data route "Wi
 | Wind unadjusted close | fundlix-host | https://aifinmarket.wind.com.cn/#/user/overview | WIND_API_KEY |
 | Bank of Canada USD/CAD | standalone | https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/ | — |
 
-Try `fundlix-data route cpi-u` or `fundlix-data route check-eur-usd` offline. Only running the returned `next` command needs internet access. CPI-U is the monthly, unadjusted US index (1982–84 = 100), not an inflation percentage; a month outside the public window may be missing. The exchange rate is USD per euro. The ECB and Bundesbank distribute the **same fixing**: agreement is a channel check, not two independent prices.
+With the pinned 1.4.1 package, try `./node_modules/.bin/fundlix-data route sofr` offline. The table also includes routes added in the current source tree: CPI-U and the EUR/USD channel check. After installing a release that includes these routes, try `./node_modules/.bin/fundlix-data route cpi-u` or `./node_modules/.bin/fundlix-data route check-eur-usd`. The 1.4.1 route catalog returns `unsupported` for these two queries; the direct `cpi-u` and `check-eur-usd` commands are already available in that release (see `--help`). For a standalone route, `next` is a command template. Replace its leading executable name with `./node_modules/.bin/fundlix-data` so you use the installed version, without a global install or discovery download. Only the separate data query needs internet access; the Wind host link is reading material, not a standalone command. CPI-U is the monthly, unadjusted US index (1982–84 = 100), not an inflation percentage; a month outside the public window may be missing. The exchange rate is USD per euro. The ECB and Bundesbank distribute the **same fixing**: agreement is a channel check, not two independent prices.
 
 Only run a returned command after reviewing its source, entitlements and date. For the HiThink example set THSCODE in your shell to an independently verified OTC A-share-class identifier with suffix, in CNY. The supplied command uses September 30, 2026. Wind links to the Fundlix host. The standalone package does not run Wind.
