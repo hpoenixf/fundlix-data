@@ -241,6 +241,47 @@ test('stdio MCP discovers, describes and reads the bundled offline sample', asyn
   }
 });
 
+test('each discovered synthetic series has a directly runnable, dated example', async () => {
+  const server = startServer(fundlixCli, ['--mcp-server']);
+  try {
+    await server.request(1, 'initialize', {
+      protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'discovery', version: '1' }
+    });
+    let id = 1;
+    const call = async (name, args) => {
+      const response = await server.request(++id, 'tools/call', { name, arguments: args });
+      assert.equal(response.result.isError, undefined, JSON.stringify(response.result.content));
+      return response.result.structuredContent;
+    };
+    const catalog = await call('list_data', {});
+    assert.deepEqual(catalog.items.map(({ id }) => id), ['fund-observations.sample', 'fund-observations.local']);
+    const sample = await call('describe_data', { id: catalog.items[0].id });
+    assert.deepEqual(catalog.items[0].series, sample.series);
+    const expected = new Map([
+      ['SSE:510300|unit-nav', ['1.2345', '2028-02-29', '2028-03-01']],
+      ['SZSE:510300|unit-nav', ['2.4488', '2028-02-29', '2028-03-01']],
+      ['SSE:510300|close', ['1.3200', '2028-02-29', null]],
+      ['SSE:510300|holding-weight', ['0', '2027-12-31', '2028-03-01']]
+    ]);
+    for (const item of sample.series) {
+      const key = item.subject + '|' + item.metric;
+      const [value, on, knownBy] = expected.get(key);
+      expected.delete(key);
+      assert.deepEqual(Object.keys(item.query).sort(), ['fund', 'metric']);
+      assert.deepEqual(item.exampleQuery, { ...item.query, on, knownBy });
+      const result = await call('query_data', { dataset: sample.id, query: item.exampleQuery });
+      assert.equal(result.status, 'available');
+      assert.deepEqual(result.query, item.exampleQuery);
+      assert.equal(result.observation.value, value);
+      assert.equal(result.observation.unit, item.unit);
+      assert.equal(result.observation.source.identityEvidence, 'synthetic');
+    }
+    assert.equal(expected.size, 0);
+  } finally {
+    server.child.kill();
+  }
+});
+
 test('fundlix-data --mcp-server exposes public SOFR only with the explicit flag', async () => {
   const server = startServer(fundlixCli, ['--mcp-server', '--public-sofr']);
   try {
