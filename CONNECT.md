@@ -9,7 +9,7 @@ Start with the question. SOFR, CPI-U and exchange rates work without an account.
 This first example uses fictional records in the package. No data key, model account or market data API is needed for the [terminal walkthrough](#1-try-one-local-observation). Or copy this into Codex or Claude Code:
 
 ```text
-Use the bundled offline example in @fundlix/data 1.6.3. What was the example unit NAV on 2028-02-29, and why can't the closing price in the same fixture substitute for it?
+Use the bundled offline example in @fundlix/data 1.6.4. What was the example unit NAV on 2028-02-29, and why can't the closing price in the same fixture substitute for it?
 Install the pinned package in a fresh directory, then run ./node_modules/.bin/fundlix-data. Read only its local fixture. Do not contact data vendors or ask me to configure a key.
 Report the value, metric, date and source type. Say explicitly that it is a synthetic example, not actual fund data.
 ```
@@ -21,7 +21,7 @@ Replace the first line with your question. Keep secrets out of the conversation.
 ```text
 Check the US ten-year Treasury yield for 2025-01-02 using the data vintage available on 2025-01-06.
 
-Help me run this one read-only task with @fundlix/data 1.6.3.
+Help me run this one read-only task with @fundlix/data 1.6.4.
 Check Node and the installed version. If absent, install that exact version in a fresh temporary directory.
 Run the offline sample and --help. Read CONNECT.md in the installed package.
 Identify the source, required rights and any keyless option. Check only whether the required variables are set.
@@ -50,13 +50,13 @@ Use Node.js 24.24.0 in an empty directory. Skip initialization in an existing pr
 ```sh
 node --version
 npm init -y
-npm install --save-exact --ignore-scripts @fundlix/data@1.6.3
+npm install --save-exact --ignore-scripts @fundlix/data@1.6.4
 ./node_modules/.bin/fundlix-data
 ```
 
 Look for unit NAV `1.2345` on 2028-02-29 and `observation.source.reference: synthetic:unit-nav`. Only installation contacts npm. The sample reads bundled data and does not prove vendor access or live market-data authorization.
 
-**Want one real public observation next?** `./node_modules/.bin/fundlix-data sofr --on 2025-01-02` contacts the New York Fed, without a key. Check `available`, series `SOFR`, and the requested effective date in `observedOn`. With the pinned npm 1.6.3, try `cpi-u --month 2025-01` while that month is within BLS’s rolling three-year window, or `boc-usd-cad --on 2025-01-02`. Skip this optional step if you only want to verify installation.
+**Want one real public observation next?** `./node_modules/.bin/fundlix-data sofr --on 2025-01-02` contacts the New York Fed, without a key. Check `available`, series `SOFR`, and the requested effective date in `observedOn`. For the US CPI-U index for January 2025, try `cpi-u --month 2025-01`. For a historical reference rate, try `boc-usd-cad --on 2025-01-02`. Skip this optional step if you only want to verify installation.
 
 ## 2. Find the right credential
 
@@ -146,6 +146,6 @@ From the project where you installed the pinned package in step 1, run `./node_m
 
 With 1.6.1, `./node_modules/.bin/fundlix-data route alpaca-iex-close` explains how to find the unadjusted USD close on IEX. This is one venue, not a consolidated US price. Discovery needs no credentials; only the separate historical query uses an existing authorized key pair. With npm 1.6.0, use the [historical command above](#130--alpaca-basic-history) directly; that version does not include this route.
 
-Since 1.6.0, try `./node_modules/.bin/fundlix-data route sofr`, `./node_modules/.bin/fundlix-data route cpi-u`, `./node_modules/.bin/fundlix-data route check-eur-usd`, `./node_modules/.bin/fundlix-data route fred-dgs10` or `./node_modules/.bin/fundlix-data route sec-edgar` offline. The older 1.4.1 route catalog returned `unsupported` for the new entries; their direct query commands were already available (see `--help`). For a standalone route, `next` is a command template. Replace its leading executable name with `./node_modules/.bin/fundlix-data` so you use the installed version, without a global install or discovery download. Only the separate data query needs internet access; the Wind host link is reading material, not a standalone command. CPI-U is the monthly, unadjusted US index (1982–84 = 100), not an inflation percentage. The published npm 1.6.3 reads only the three-year window: `missing` outside it does not mean BLS never published that month. Builds containing the exact-year query request the specified year from BLS; no adjacent month is substituted. The exchange rate is USD per euro. The ECB and Bundesbank distribute the **same fixing**: agreement is a channel check, not two independent prices.
+Since 1.6.0, try `./node_modules/.bin/fundlix-data route sofr`, `./node_modules/.bin/fundlix-data route cpi-u`, `./node_modules/.bin/fundlix-data route check-eur-usd`, `./node_modules/.bin/fundlix-data route fred-dgs10` or `./node_modules/.bin/fundlix-data route sec-edgar` offline. The older 1.4.1 route catalog returned `unsupported` for the new entries; their direct query commands were already available (see `--help`). For a standalone route, `next` is a command template. Replace its leading executable name with `./node_modules/.bin/fundlix-data` so you use the installed version, without a global install or discovery download. Only the separate data query needs internet access; the Wind host link is reading material, not a standalone command. CPI-U is the monthly, unadjusted US index (1982–84 = 100), not an inflation percentage. Version 1.6.4 requests the specified year from BLS and does not substitute an adjacent month. If you are still on 1.6.3, it only searches a rolling three-year window: an older `missing` result does not establish that BLS never published the month. The exchange rate is USD per euro. The ECB and Bundesbank distribute the **same fixing**: agreement is a channel check, not two independent prices.
 
 Only run a returned command after reviewing its source, entitlements and date. The FRED example requests the vintage available on a specified date and needs the existing API key. The SEC route has no account or API key requirement, but needs the approved contact sent via the User-Agent; its exact supported issuer is AAPL. Neither route reads the variable nor contacts the provider during discovery. For the HiThink example set THSCODE in your shell to an independently verified OTC A-share-class identifier with suffix, in CNY. The supplied command uses September 30, 2026. Wind links to the Fundlix host. The standalone package does not run Wind.

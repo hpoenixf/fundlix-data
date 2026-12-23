@@ -7,7 +7,7 @@
 空目录中用受支持的 Node.js 和 npm 运行。首次安装用 npm；样例离线，不用 Key、模型或数据库。
 
 ```sh
-npm exec --yes --ignore-scripts --package=@fundlix/data@1.6.3 -- fundlix-data
+npm exec --yes --ignore-scripts --package=@fundlix/data@1.6.4 -- fundlix-data
 ```
 
 实际 JSON 节选：
@@ -24,7 +24,9 @@ npm exec --yes --ignore-scripts --package=@fundlix/data@1.6.3 -- fundlix-data
 <details>
 <summary>版本、兼容范围与项目内安装</summary>
 
-1.6.3 支持 Node 22.23.2–22.x、24.12.0–24.x、25.9.0–25.x 和 26.15.1–26.x。无需 Fundlix Runtime、界面或账户。
+1.6.4 支持 Node 22.23.2–22.x、24.12.0–24.x、25.9.0–25.x 和 26.15.1–26.x。无需 Fundlix Runtime、界面或账户。
+
+1.6.4 查基金净值时会提示供应商月窗口的限制，核对快照时也会检查估值日。历史 SOFR 记录可以直接在 MCP 中离线回放。完整说明见[变更记录](CHANGELOG.md#164)。
 
 1.6.2 的 [MCP 样例目录](MCP.md)会直接给出可离线执行的带日期查询。[Alpaca 历史日线查询](CONNECT.zh-CN.md#130--alpaca-basic-历史日线)失败时，也能分清是本地没有可用凭据，还是供应商拒绝了请求。
 
@@ -47,7 +49,7 @@ npm install --save-exact --ignore-scripts @fundlix/data@latest
 ./node_modules/.bin/fundlix-data
 ```
 
-要复现固定版本，改用 `npm install --save-exact --ignore-scripts @fundlix/data@1.6.3`。安装需要访问 npm，演示不联网。试未发布的源码分支时，请构建并安装本地 tarball。
+要复现固定版本，改用 `npm install --save-exact --ignore-scripts @fundlix/data@1.6.4`。安装需要访问 npm，演示不联网。试未发布的源码分支时，请构建并安装本地 tarball。
 
 样例查到的是 2028-02-29 的**合成单位净值 `1.2345`**。请同时核对指标、观察日期和来源：同一份样例中的收盘价不能当作单位净值。这个命令没有访问行情供应商，也没有验证你的商业数据授权。
 
@@ -190,7 +192,7 @@ const historical = await readHiThinkHoldings({
 
 ## 最近一个月的场外单位净值
 
-本人核对权限、完整代码、份额和币种后运行 `./node_modules/.bin/fundlix-data hithink-month --live VERIFIED_THSCODE A CNY`。输出包含最近一笔有值的净值及月内记录。按估值日排序，周末或缺失日不顺延。通过 ESM 调用 `readHiThinkNavMonth` 时，可显式传入 `checkSnapshot: true` 多查一次最新快照。含估值日核对的版本只比较同一只基金、同一净值日的数值；快照缺少净值日期或日期不同，均标记为 `unverified`。涨跌幅日期不能替代净值日期，快照也不会覆盖月序列。npm 1.6.3 只比数值，不查日期。
+本人核对权限、完整代码、份额和币种后运行 `./node_modules/.bin/fundlix-data hithink-month --live VERIFIED_THSCODE A CNY`。输出包含最近一笔有值的净值及月内记录。按估值日排序，周末或缺失日不顺延。通过 ESM 调用 `readHiThinkNavMonth` 时，可显式传入 `checkSnapshot: true` 多查一次最新快照。1.6.4 只比较同一只基金、同一净值日的数值；快照缺少净值日期或日期不同，均标记为 `unverified`。涨跌幅日期不能替代净值日期，快照也不会覆盖月序列。npm 1.6.3 只比数值，不查日期。
 
 同花顺单次请求超时 8 秒，每个模块实例最多同时处理两次，超出返回 busy。默认不重试、不缓存；仅当调用方明确开启 `retryRateLimit: true`，秒限额才等待 1 秒后重试一次。可用 signal 取消。日限额、超时或无权限直接停止。[数据权限清单](https://github.com/hpoenixf/fundlix-data/blob/main/PROVIDERS.md) · [同日净值研究步骤](https://github.com/hpoenixf/fundlix-data/blob/main/skills/fund-nav-research/SKILL.md)
 
