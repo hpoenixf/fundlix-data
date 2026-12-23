@@ -182,7 +182,7 @@ export async function readAlpacaClose(
   const { keyId, secret } = options;
   const eastern = new Intl.DateTimeFormat('sv-SE', { timeZone: base.timezone });
   if (!hasKey(keyId) || !hasKey(secret))
-    return { ...base, timestamp: null, ...dated(on, failure('forbidden')) };
+    return { ...base, timestamp: null, ...dated(on, failure('forbidden')), reason: 'credentials-required' as const };
   if (on >= eastern.format(new Date()))
     return {
       ...base,
@@ -237,5 +237,7 @@ export async function readAlpacaClose(
     },
     { 'APCA-API-KEY-ID': keyId, 'APCA-API-SECRET-KEY': secret }
   );
-  return { ...base, timestamp, ...dated(on, result) };
+  const report = { ...base, timestamp, ...dated(on, result) };
+  // Only the remote 401/403 path reaches this point with a forbidden status.
+  return result.status === 'forbidden' ? { ...report, reason: 'provider-forbidden' as const } : report;
 }

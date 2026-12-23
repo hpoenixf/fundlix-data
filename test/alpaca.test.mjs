@@ -85,6 +85,15 @@ test('no fallback, adjacent prices, partial sessions or leaked diagnostics', asy
   );
   assert.equal(cli.status, 1);
   assert.equal(JSON.parse(cli.stdout).status, 'forbidden');
+  assert.equal(JSON.parse(cli.stdout).reason, 'credentials-required');
+  const blocked = JSON.parse(cli.stdout);
+  assert.match(blocked.nextStep, /APCA_API_KEY_ID.*APCA_API_SECRET_KEY/);
+  assert.equal(blocked.offlineExample.command, 'fundlix-data --example');
+  assert.match(blocked.offlineExample.description, /synthetic.*not.*Alpaca/i);
+  assert.equal(cli.stderr, '');
+  const example = spawnSync(process.execPath, ['src/cli.mts', '--example'], { encoding: 'utf8', env: {} });
+  assert.equal(example.status, 0, example.stderr);
+  assert.ok(JSON.parse(example.stdout).observations.every(row => row.source.identityEvidence === 'synthetic'));
 });
 
 test('each half of the read-only credential pair is rejected before reaching the provider', async () => {
@@ -96,6 +105,8 @@ test('each half of the read-only credential pair is rejected before reaching the
   for (const partial of [{ keyId: credentials.keyId }, { secret: credentials.secret }]) {
     const result = await readAlpacaClose('IVV', day, { ...partial, fetchImpl });
     assert.equal(result.status, 'forbidden');
+    assert.equal(result.reason, 'credentials-required');
+    assert.equal(result.retrievedAt, null);
     assert.equal(result.value, null);
     assert.equal(result.timestamp, null);
     assert.doesNotMatch(JSON.stringify(result), /test-id|test-secret/);
@@ -123,5 +134,42 @@ test('ambiguous or paginated bars fail closed rather than returning the first cl
     assert.equal(result.value, null);
     assert.equal(result.timestamp, null);
     assert.doesNotMatch(JSON.stringify(result), /synthetic-page/);
+  }
+});
+
+test('Alpaca CLI distinguishes a provider decision from missing credentials without a fallback request', () => {
+  for (const [code, status, reason, hint] of [
+    [401, 'forbidden', 'provider-forbidden', /IEX.*permission/i],
+    [403, 'forbidden', 'provider-forbidden', /IEX.*permission/i],
+    [429, 'rate-limited', undefined, /quota/i],
+    [200, 'available', undefined, null]
+  ]) {
+    const body = code === 200
+      ? JSON.stringify({ symbol: 'IVV', bars: [{ t: day + 'T04:00:00Z', c: 10.25 }] })
+      : 'vendor-secret-fixture';
+    const stub = `let calls = 0; process.once('exit', () => { if (calls !== 1) process.exitCode = 99; });
+      globalThis.fetch = async () => { calls++; return new Response(${JSON.stringify(body)}, { status: ${code} }); };`;
+    const cli = spawnSync(process.execPath, [
+      '--import', 'data:text/javascript,' + encodeURIComponent(stub),
+      'src/cli.mts', 'us-close', '--live', 'alpaca', 'IVV', day
+    ], { encoding: 'utf8', env: {
+      APCA_API_KEY_ID: credentials.keyId,
+      APCA_API_SECRET_KEY: credentials.secret
+    } });
+    assert.equal(cli.status, hint ? 1 : 0, cli.stderr);
+    const result = JSON.parse(cli.stdout);
+    assert.equal(result.status, status);
+    assert.equal(result.reason, reason);
+    if (hint) {
+      assert.equal(result.value, null);
+      assert.match(result.nextStep, hint);
+      assert.equal(result.offlineExample.command, 'fundlix-data --example');
+    } else {
+      assert.equal(result.value, '10.25');
+      assert.equal(result.nextStep, undefined);
+      assert.equal(result.offlineExample, undefined);
+    }
+    assert.equal(cli.stderr, '');
+    assert.doesNotMatch(cli.stdout + cli.stderr, /test-id|test-secret|vendor-secret-fixture/);
   }
 });

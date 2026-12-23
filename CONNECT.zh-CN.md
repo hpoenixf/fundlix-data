@@ -127,7 +127,7 @@ This product uses the FRED® API but is not endorsed or certified by the Federal
 ./node_modules/.bin/fundlix-data us-close --live alpaca IVV 2025-06-12
 ```
 
-输出是 IEX 单市场的美元未复权日收盘价，时间戳表示纽约当日的日线起点。缺密钥或 HTTP 403 返回 forbidden，429 返回 rate-limited，未结束的日期返回 historical-only，缺日不借用前一天。不要混用分红或拆股调整后的价格。移除两个变量即可禁用。离线可运行 `./node_modules/.bin/fundlix-data` 看合成基金样例。授权边界与 [Yahoo Finance 暂不自动接入的依据](PROVIDERS.md)见来源说明。
+输出是 IEX 单市场的美元未复权日收盘价，时间戳表示纽约当日的日线起点。返回 `forbidden` 时看 `reason`：`credentials-required` 是本地凭据不完整或格式不对，请求没有发出；`provider-forbidden` 是供应商返回 401/403，请核对密钥和 IEX 行情权限。429 返回 `rate-limited`，不要连续重试；未结束的纽约日期返回 `historical-only`，缺日不借用前一天。不要混用分红或拆股调整后的价格。命令行 JSON 的 `nextStep` 给出下一步，`offlineExample` 是可手动运行的合成示例，不会自动请求或替代真实行情。移除两个变量即可禁用。离线可运行 `./node_modules/.bin/fundlix-data` 看合成基金样例。授权边界与 [Yahoo Finance 暂不自动接入的依据](PROVIDERS.md)见来源说明。
 
 ## 离线找入口
 
