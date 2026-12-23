@@ -1,6 +1,7 @@
 import { fundObservation, decimalPattern } from './fund-observation.mts';
 import { check, label } from './research-profile.mts';
 import { range } from './disclosures.mts';
+import { object } from './input.mts';
 export type WindCloseProjection = {
   schemaVersion: 'wind-fund-daily-close@1';
   source: {
@@ -38,6 +39,7 @@ export function mapWindCloses(
       /^[A-Z]{3}$/.test(currency)
   );
   const dates = range(beginDate, endDate, 31);
+  check(object(projection));
   if ('status' in projection) {
     check(['forbidden', 'missing', 'unavailable'].includes(projection.status));
     return { status: projection.status, observations: null } as const;
@@ -61,13 +63,17 @@ export function mapWindCloses(
       source.suspended === 'excluded-by-request' &&
       (identityConfirmation === 'response-column' || identityConfirmation === 'request-only')
   );
+  check(Array.isArray(projection.rows) && projection.rows.length <= dates.length);
   const seen = new Map<string, number | null>();
-  for (const { date, close } of projection.rows) {
+  for (const row of projection.rows) {
+    check(object(row));
+    const { date, close } = row;
     check(
-      dates.includes(date) &&
+      typeof date === 'string' &&
+        dates.includes(date) &&
         !seen.has(date) &&
         (close === null ||
-          (Number.isFinite(close) && close > 0 && decimalPattern.test(String(close))))
+          (typeof close === 'number' && Number.isFinite(close) && close > 0 && decimalPattern.test(String(close))))
     );
     seen.set(date, close);
   }
