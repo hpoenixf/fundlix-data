@@ -6,6 +6,8 @@
 
 面向研究的只读数据接口。把数值、指标、来源和日期一并保存：单位净值、累计净值、复权净值和场内收盘价不是一回事。无 Fundlix Runtime、界面、账户、PostgreSQL 或模型依赖。安装后直接运行离线样例，无需申请密钥。
 
+1.5.1 强化响应完整性、CPI-U 与 FRED 数据证据，以及 SOFR 和仅有日期的公布记录时序。详见[变更记录](CHANGELOG.md)。
+
 1.5.0 扩充离线数据源入口和 MCP 只读能力声明，强化取消与超时、公布时间和冲突披露的处理。验证范围和限制见[变更记录](CHANGELOG.md)。
 
 1.4.0 新增带日期的研究数据输入、按截止时点选择 SOFR，以及无需联网的数据源与授权指南；MCP 客户端可以发送标准请求元数据。
@@ -21,7 +23,7 @@ npm install --save-exact --ignore-scripts @fundlix/data@latest
 ./node_modules/.bin/fundlix-data
 ```
 
-要复现固定版本，改用 `npm install --save-exact --ignore-scripts @fundlix/data@1.5.0`。安装需要访问 npm，演示不联网。若 1.5.0 尚未发布，请构建当前源码并安装本地 tarball。
+要复现固定版本，改用 `npm install --save-exact --ignore-scripts @fundlix/data@1.5.1`。安装需要访问 npm，演示不联网。若 1.5.1 尚未发布，请构建当前源码并安装本地 tarball。
 
 样例查到的是 2028-02-29 的**合成单位净值 `1.2345`**。请同时核对指标、观察日期和来源：同一份样例中的收盘价不能当作单位净值。这个命令没有访问行情供应商，也没有验证你的商业数据授权。
 
