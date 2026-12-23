@@ -628,3 +628,49 @@ test('omitted MCP arguments are optional; explicit null is not an object', async
     server.child.kill();
   }
 });
+
+test('public CPI-U is independently opt-in and dispatches only an explicit month to BLS', async () => {
+  const { startMcpServer } = await import('../src/mcp-server.mts');
+  for (const flags of [[], ['--public-sofr'], ['--public-cpi-u'], ['--public-sofr', '--public-cpi-u']]) {
+    for (const script of [cli, fundlixCli]) {
+      const server = startServer(script, script === cli ? flags : ['--mcp-server', ...flags]);
+      try {
+        await server.request(1, 'initialize', { protocolVersion: '2025-03-26' });
+        const found = (await server.request(2, 'tools/call', { name: 'list_data' })).result.structuredContent.items;
+        assert.equal(found.some((x) => x.id === 'reference-statistics.cpi-u'), flags.includes('--public-cpi-u'));
+        assert.equal(found.some((x) => x.id === 'reference-rates.sofr'), flags.includes('--public-sofr'));
+        const tool = (await server.request(3, 'tools/list')).result.tools.find((x) => x.name === 'query_data');
+        assert.equal(tool.annotations.openWorldHint, flags.length > 0);
+        assert.equal(tool.inputSchema.properties.query.oneOf.length, 1 + flags.length);
+        if (!flags.includes('--public-cpi-u')) {
+          const denied = (await server.request(4, 'tools/call', {name:'query_data', arguments:{dataset:'reference-statistics.cpi-u',query:{metric:'statistics.cpi-u',month:'2026-01'}}})).result;
+          assert.equal(denied.structuredContent.error,'UNKNOWN_DATASET');
+        }
+      } finally { server.child.kill(); }
+    }
+  }
+  const input = new PassThrough(), output = new PassThrough();
+  const calls = [];
+  startMcpServer({publicCpiU:true,input,output,readCpiUImpl:async (month) => {
+    calls.push(month);
+    return { series:'CUUR0000SA0', source:'https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0',frequency:'monthly',unit:'index (1982-84=100)',seasonallyAdjusted:false,requestedMonth:month,observedMonth:month==='2026-01'?month:null,retrievedAt:'2026-02-15T00:00:00.000Z',status:month==='2026-01'?'available':'missing',value:month==='2026-01'?'324.550':null };
+  }});
+  let id=0;
+  const read = (query, extra={}) => new Promise(resolve => {
+    output.once('data',chunk=>resolve(JSON.parse(String(chunk)).result));
+    input.write(JSON.stringify({jsonrpc:'2.0',id:++id,method:'tools/call',params:{name:'query_data',arguments:{dataset:'reference-statistics.cpi-u',query,...extra}}})+'\n');
+  });
+  try {
+    const result = (await read({metric:'statistics.cpi-u',month:'2026-01'})).structuredContent;
+    assert.equal(result.observation.value,'324.550');
+    assert.equal(result.observation.seasonallyAdjusted,false);
+    assert.equal(result.observation.frequency,'monthly');
+    assert.equal(result.observation.observedMonth,'2026-01');
+    assert.equal(result.observation.series,'CUUR0000SA0');
+    assert.equal((await read({metric:'statistics.cpi-u',month:'2025-01'})).structuredContent.observation,null);
+    assert.equal((await read({metric:'statistics.cpi-u',month:'2026-13'})).structuredContent.error,'INVALID_QUERY');
+    assert.equal((await read({metric:'statistics.cpi-u',month:'2026-01',knownBy:'2026-01-31'})).structuredContent.error,'INVALID_ARGUMENTS');
+    assert.equal((await read({metric:'statistics.cpi-u',month:'2026-01'},{from:'2025-12-01'})).structuredContent.error,'UNSUPPORTED_QUERY_OPTIONS');
+    assert.deepEqual(calls,['2026-01','2025-01']);
+  } finally { input.end(); output.end(); }
+});

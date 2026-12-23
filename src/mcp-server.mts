@@ -6,6 +6,8 @@ import { object } from './input.mts';
 import { fundObservation, selectFundHistory, selectFundObservation } from './fund-observation.mts';
 import { selectSofrAsOf } from './sofr-history.mts';
 import { readSofr } from './us-rates.mts';
+import { readCpiU } from './us-cpi.mts';
+import { fundDay } from './fund-observation.mts';
 
 const packageVersion: string = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8')
@@ -145,6 +147,28 @@ const sofrDescriptor = {
   ]
 };
 
+const cpiId = 'reference-statistics.cpi-u';
+const cpiDescriptor = {
+  id: cpiId,
+  title: 'US CPI-U (BLS)',
+  description: 'Public monthly unadjusted CPI-U index, not an inflation rate or a historical vintage. Requires --public-cpi-u.',
+  provider: 'BLS',
+  metrics: ['statistics.cpi-u'],
+  fields: ['series', 'source', 'frequency', 'unit', 'seasonallyAdjusted', 'requestedMonth', 'observedMonth', 'retrievedAt', 'status', 'value'],
+  queryFields: ['metric', 'month'],
+  supportsHistory: false,
+  series: [{
+    metric: 'statistics.cpi-u',
+    subject: 'CUUR0000SA0',
+    title: 'US CPI-U (unadjusted)',
+    unit: 'index (1982-84=100)',
+    currency: null,
+    basis: 'calendar-month',
+    revision: '1',
+    query: { metric: 'statistics.cpi-u' }
+  }]
+};
+
 const toolDefinitions = [
   {
     name: 'list_data',
@@ -213,6 +237,14 @@ const toolDefinitions = [
               },
               required: ['metric', 'on'],
               additionalProperties: false
+            },
+            {
+              properties: {
+                metric: { const: 'statistics.cpi-u' },
+                month: { type: 'string', pattern: '^\\d{4}-(0[1-9]|1[0-2])$' }
+              },
+              required: ['metric', 'month'],
+              additionalProperties: false
             }
           ]
         },
@@ -231,6 +263,7 @@ type ServerContext = {
   descriptors: Array<Record<string, unknown>>;
   readSofrImpl: typeof readSofr;
   publicSofr: boolean;
+  readCpiUImpl: typeof readCpiU;
 };
 
 type JsonRpcRequest = {
@@ -367,6 +400,20 @@ async function queryTool(raw: unknown, context: ServerContext) {
         : null
     };
   }
+  if (selected.id === cpiId) {
+    if (args.from !== undefined || args.cursor !== undefined || args.limit !== undefined || args.observations !== undefined)
+      return fail('UNSUPPORTED_QUERY_OPTIONS');
+    const request = inputFields(query, ['metric', 'month'], ['metric', 'month']);
+    if (request.metric !== 'statistics.cpi-u' || typeof request.month !== 'string' || !fundDay(request.month + '-01'))
+      return fail('INVALID_QUERY');
+    const result = await context.readCpiUImpl(request.month);
+    return {
+      schemaVersion: 'fundlix-reference-index-observation@1',
+      query: { metric: 'statistics.cpi-u', month: request.month },
+      status: result.status,
+      observation: result.status === 'available' ? result : null
+    };
+  }
   const suppliedRows = selected.id === dataIds[0] ? sample.observations : args.observations;
   if (!Array.isArray(suppliedRows)) return fail('LOCAL_OBSERVATIONS_REQUIRED');
   const rows = selected.id === dataIds[0] ? suppliedRows : callerRows(suppliedRows);
@@ -447,14 +494,18 @@ function reply(message: unknown, output: NodeJS.WritableStream) {
 export function startMcpServer(
   options: {
     publicSofr?: boolean;
+    publicCpiU?: boolean;
+    readCpiUImpl?: typeof readCpiU;
     readSofrImpl?: typeof readSofr;
     input?: NodeJS.ReadableStream;
     output?: NodeJS.WritableStream;
   } = {}
 ) {
   const publicSofr = options.publicSofr ?? false;
+  const publicCpiU = options.publicCpiU ?? false;
   const context: ServerContext = {
-    descriptors: publicSofr ? [...fundDescriptor, sofrDescriptor] : fundDescriptor,
+    descriptors: [...fundDescriptor, ...(publicSofr ? [sofrDescriptor] : []), ...(publicCpiU ? [cpiDescriptor] : [])],
+    readCpiUImpl: options.readCpiUImpl ?? readCpiU,
     readSofrImpl: options.readSofrImpl ?? readSofr,
     publicSofr
   };
@@ -518,12 +569,10 @@ export function startMcpServer(
           (describeSchema.properties.id as { enum: string[] }).enum = context.descriptors.map(
             (entry) => entry.id as string
           );
-          if (!publicSofr) {
-            const query = queryToolSchema.properties.query as { oneOf: unknown[] };
-            query.oneOf = query.oneOf.slice(0, 1);
-          }
+          const query = queryToolSchema.properties.query as { oneOf: unknown[] };
+          query.oneOf = query.oneOf.filter((_, index) => index === 0 || (index === 1 && publicSofr) || (index === 2 && publicCpiU));
           // Read-only and external-reach hints are protocol metadata, not a
-          // permission grant. An explicit public SOFR opt-in can reach NY Fed.
+          // permission grant. Each public opt-in reaches only its declared official provider.
           // Keep the pre-annotation protocol’s descriptor shape unchanged.
           result = {
             tools: negotiatedProtocol === '2025-03-26'
@@ -531,7 +580,7 @@ export function startMcpServer(
                   ...tool,
                   annotations: {
                     readOnlyHint: true,
-                    openWorldHint: tool.name === 'query_data' && publicSofr
+                    openWorldHint: tool.name === 'query_data' && (publicSofr || publicCpiU)
                   }
                 }))
               : tools
