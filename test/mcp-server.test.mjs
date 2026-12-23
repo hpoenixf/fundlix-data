@@ -241,6 +241,46 @@ test('stdio MCP discovers, describes and reads the bundled offline sample', asyn
   }
 });
 
+test('MCP range discovery agrees with the actual point/range contract for each fund metric', async () => {
+  const server = startServer(cli, ['--public-sofr', '--public-cpi-u']);
+  try {
+    await server.request(1, 'initialize', {
+      protocolVersion: '2025-03-26', capabilities: {}, clientInfo: {name: 'range-discovery', version: '1'}
+    });
+    let id = 1;
+    const call = async (name, args) => (await server.request(++id, 'tools/call',
+      {name, arguments: args})).result;
+    const {items} = (await call('list_data', {})).structuredContent;
+    assert.equal(items.length, 4);
+    for (const dataset of items) {
+      const desc = (await call('describe_data', {id: dataset.id})).structuredContent;
+      assert.deepEqual(desc.historyMetrics, dataset.historyMetrics);
+      assert.equal(desc.supportsHistory, desc.historyMetrics.length > 0);
+      if (!desc.id.startsWith('fund-observations.')) {
+        assert.deepEqual(desc.historyMetrics, []);
+        continue; // No live provider calls.
+      }
+      assert.deepEqual(desc.historyMetrics, ['unit-nav', 'cumulative-nav', 'adjusted-nav', 'close']);
+      for (const metric of desc.metrics) {
+        const args = {dataset: desc.id, query: {...query, metric},
+          ...(desc.localRowsArgument ? {observations: []} : {})};
+        assert.equal((await call('query_data', args)).isError, undefined);
+        const range = await call('query_data', {...args, from: query.on});
+        if (desc.historyMetrics.includes(metric)) {
+          assert.equal(range.isError, undefined);
+          assert.equal(range.structuredContent.items.length, 1);
+        } else {
+          assert.equal(metric, 'holding-weight');
+          assert.equal(range.isError, true);
+          assert.equal(range.structuredContent.error, 'FUND_DATA_UNSUPPORTED_HISTORY');
+        }
+      }
+    }
+  } finally {
+    server.child.kill();
+  }
+});
+
 test('each discovered synthetic series has a directly runnable, dated example', async () => {
   const server = startServer(fundlixCli, ['--mcp-server']);
   try {

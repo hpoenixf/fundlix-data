@@ -3,7 +3,7 @@ import { createInterface } from 'node:readline';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { object } from './input.mts';
-import { fundObservation, selectFundHistory, selectFundObservation } from './fund-observation.mts';
+import { fundHistoryMetrics, fundObservation, selectFundHistory, selectFundObservation } from './fund-observation.mts';
 import { selectSofrAsOf } from './sofr-history.mts';
 import { readSofr } from './us-rates.mts';
 import { readCpiU } from './us-cpi.mts';
@@ -78,6 +78,7 @@ const fundDescriptor = [
     ],
     queryFields: ['fund', 'metric', 'on', 'knownBy'],
     supportsHistory: true,
+    historyMetrics: fundHistoryMetrics,
     localRowsArgument: false,
     series: bundledSeries
   },
@@ -108,6 +109,7 @@ const fundDescriptor = [
     ],
     queryFields: ['fund', 'metric', 'on', 'knownBy'],
     supportsHistory: true,
+    historyMetrics: fundHistoryMetrics,
     localRowsArgument: true
   }
 ];
@@ -135,6 +137,7 @@ const sofrDescriptor = {
   ],
   queryFields: ['metric', 'on', 'asOf', 'history'],
   supportsHistory: false,
+  historyMetrics: [],
   series: [
     {
       metric: 'rates.sofr',
@@ -159,6 +162,7 @@ const cpiDescriptor = {
   fields: ['series', 'source', 'frequency', 'unit', 'seasonallyAdjusted', 'requestedMonth', 'observedMonth', 'retrievedAt', 'status', 'value'],
   queryFields: ['metric', 'month'],
   supportsHistory: false,
+  historyMetrics: [],
   series: [{
     metric: 'statistics.cpi-u',
     subject: 'CUUR0000SA0',
@@ -251,7 +255,10 @@ const toolDefinitions = [
           ]
         },
         observations: { type: 'array', maxItems: 256 },
-        from: { type: 'string', format: 'date' },
+        from: {
+          type: 'string', format: 'date',
+          description: 'First calendar day of a range. Use only for a metric in the dataset descriptor’s historyMetrics; omit for point observations.'
+        },
         limit: { type: 'integer', minimum: 1, maximum: 100 },
         cursor: { type: 'string' }
       },

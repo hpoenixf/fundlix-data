@@ -8,6 +8,8 @@ export type FundIdentity = Readonly<{
 }>;
 export type FundMetric =
   'unit-nav' | 'cumulative-nav' | 'adjusted-nav' | 'close' | 'holding-weight';
+// Both MCP discovery and execution use this range-query contract.
+export const fundHistoryMetrics = ['unit-nav', 'cumulative-nav', 'adjusted-nav', 'close'] as const satisfies readonly FundMetric[];
 export type ObservationStatus =
   'available' | 'missing' | 'stale' | 'forbidden' | 'not-yet-disclosed';
 const basis = {
@@ -240,7 +242,8 @@ export type FundObservationResult = ReturnType<typeof selectFundObservation>;
 /** Inclusive calendar days, ending at query.on. Never carry an older value into a gap. */
 export function selectFundHistory(query: unknown, rows: unknown, from: string) {
   const q = fundQuery(query);
-  if (q.metric === 'holding-weight') throw new FundDataError('FUND_DATA_UNSUPPORTED_HISTORY');
+  if (!fundHistoryMetrics.some((m) => m === q.metric))
+    throw new FundDataError('FUND_DATA_UNSUPPORTED_HISTORY');
   const dayMs = 86_400_000;
   if (!fundDay(from) || from > q.on || Date.parse(q.on) - Date.parse(from) >= 366 * dayMs)
     throw new FundDataError('FUND_DATA_INVALID_RANGE');
