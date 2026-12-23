@@ -46,6 +46,8 @@ For a fund query with an impossible date (for example, February 30), do not retr
 
 Errors are returned as MCP tool errors with stable messages such as `LOCAL_OBSERVATIONS_REQUIRED`, `UNKNOWN_DATASET`, `INVALID_CURSOR`, or the underlying Fundlix validation code. There is no live provider access by default; the explicitly enabled SOFR and CPI-U options are the only exceptions. Existing CLI commands and library functions keep their separate authorization and network behavior.
 
+Builds with [MCP cancellation](https://modelcontextprotocol.io/specification/2025-03-26/basic/utilities/cancellation) honor a client's `notifications/cancelled` for an in-flight public SOFR or CPI-U query. The server aborts that read and does not send a late result. This does not undo a request already sent to the provider, stop another query, or revoke access for the session. Restart without the relevant public flag to disable future reads. The pinned npm 1.6.3 ignores cancellation notifications.
+
 ### First public SOFR observation
 
 Start the installed MCP server with `--public-sofr`. The default server stays offline; installing the package or listing datasets does not enable a public read. In your MCP client, call `query_data` with these **arguments** (also valid on the published 1.6.3):
