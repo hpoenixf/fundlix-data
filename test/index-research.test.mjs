@@ -46,6 +46,30 @@ test('full calendar year preserves raw values, event units and separate missing 
   );
   assert.throws(() => readFundSeries(year, [], [{ ...levels[0], id: profile.trackingIndex }]));
 });
+test('unit NAV cannot silently switch the currency of the selected share class', () => {
+  const [first, last] = fundRows;
+  const usd = { ...last, currency: 'USD' };
+  const invalid = { code: 'FUND_DATA_INVALID_CONTRACT' };
+  for (const rows of [[usd], [first, usd], [usd, first]]) {
+    assert.throws(() => readFundSeries(year, rows, levels), invalid);
+  }
+  // The old contract requires explicit three-letter currencies on both sides.
+  for (const currency of [null, undefined, 'unknown']) {
+    assert.throws(() => readFundSeries(year, [{ ...last, currency }], []), invalid);
+    assert.throws(() => readFundSeries({ ...year, profile: { ...profile, currency } }, [last], []), invalid);
+  }
+  const reported = (result, metric) => result.series.find(s => s.metric === metric).days.find(d => d.row).row;
+  const cash = { ...fundRows.find(r => r.metric === 'cash-distribution'), currency: 'USD' };
+  const price = { ...fundRows.find(r => r.metric === 'raw-price'), currency: 'USD' };
+  const cny = readFundSeries(year, [last, cash, price], levels);
+  assert.deepEqual(reported(cny, 'unit-nav'), last);
+  assert.deepEqual(reported(cny, 'cash-distribution'), cash);
+  assert.deepEqual(reported(cny, 'raw-price'), price);
+  assert.equal(cny.benchmark.find(d => d.row).row.currency, 'USD');
+  const dollars = readFundSeries({ ...year, profile: { ...profile, currency: 'USD' } }, [usd], []);
+  assert.deepEqual(reported(dollars, 'unit-nav'), usd);
+});
+
 test('benchmark points cannot silently change the disclosed index currency', () => {
   const [usd] = levels;
   const read = (benchmark, rows) =>
