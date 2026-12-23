@@ -9,7 +9,7 @@ Start with the question. SOFR, CPI-U and exchange rates work without an account.
 This first example uses fictional records in the package. No data key, model account or market data API is needed for the [terminal walkthrough](#1-try-one-local-observation). Or copy this into Codex or Claude Code:
 
 ```text
-Use the bundled offline example in @fundlix/data 1.6.1. What was the example unit NAV on 2028-02-29, and why can't the closing price in the same fixture substitute for it?
+Use the bundled offline example in @fundlix/data 1.6.2. What was the example unit NAV on 2028-02-29, and why can't the closing price in the same fixture substitute for it?
 Install the pinned package in a fresh directory, then run ./node_modules/.bin/fundlix-data. Read only its local fixture. Do not contact data vendors or ask me to configure a key.
 Report the value, metric, date and source type. Say explicitly that it is a synthetic example, not actual fund data.
 ```
@@ -21,7 +21,7 @@ Replace the first line with your question. Keep secrets out of the conversation.
 ```text
 Check the US ten-year Treasury yield for 2025-01-02 using the data vintage available on 2025-01-06.
 
-Help me run this one read-only task with @fundlix/data 1.6.1.
+Help me run this one read-only task with @fundlix/data 1.6.2.
 Check Node and the installed version. If absent, install that exact version in a fresh temporary directory.
 Run the offline sample and --help. Read CONNECT.md in the installed package.
 Identify the source, required rights and any keyless option. Check only whether the required variables are set.
@@ -50,7 +50,7 @@ Use Node.js 24.24.0 in an empty directory. Skip initialization in an existing pr
 ```sh
 node --version
 npm init -y
-npm install --save-exact --ignore-scripts @fundlix/data@1.6.1
+npm install --save-exact --ignore-scripts @fundlix/data@1.6.2
 ./node_modules/.bin/fundlix-data
 ```
 
@@ -123,7 +123,7 @@ This product uses the FRED® API but is not endorsed or certified by the Federal
 
 ### 1.3.0 · Alpaca Basic history
 
-Check [plan coverage](https://docs.alpaca.markets/us/docs/about-market-data-api) and eligibility in your region. Have the authorized host inject APCA_API_KEY_ID and APCA_API_SECRET_KEY. After installing 1.3.0, run `./node_modules/.bin/fundlix-data us-close --live alpaca IVV 2025-06-12`. This is an unadjusted USD IEX bar. Its timestamp marks the start of the New York trading date. Never mix it with split- or dividend-adjusted data. Missing credentials or 403 return forbidden, 429 returns rate-limited and incomplete dates return historical-only. Remove both variables to disable access. For an offline synthetic fund example run `./node_modules/.bin/fundlix-data`. See [access decisions including Yahoo Finance](PROVIDERS.md).
+Check [plan coverage](https://docs.alpaca.markets/us/docs/about-market-data-api) and eligibility in your region. Have the authorized host inject APCA_API_KEY_ID and APCA_API_SECRET_KEY. With the pinned package above, run `./node_modules/.bin/fundlix-data us-close --live alpaca IVV 2025-06-12`. This is an unadjusted USD IEX bar. Its timestamp marks the start of the New York trading date. Never mix it with split- or dividend-adjusted data. In 1.6.2, `forbidden` distinguishes `credentials-required` (no request sent) from `provider-forbidden` (HTTP 401/403). A 429 remains `rate-limited`; today's or a future New York date is `historical-only`. The CLI's `offlineExample` points to synthetic fund observations, not a fallback quote. Remove both variables to disable access. For an offline synthetic fund example run `./node_modules/.bin/fundlix-data`. See [access decisions including Yahoo Finance](PROVIDERS.md).
 
 ## Find an entry offline
 

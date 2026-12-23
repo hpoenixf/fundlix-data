@@ -1,5 +1,12 @@
 # Changes
 
+## 1.6.2
+
+- **MCP:** Each bundled synthetic series now includes a dated `exampleQuery` you can pass straight to `query_data`. It preserves market, metric and disclosure cutoff where known. The undated `query` template is unchanged. [#99](https://github.com/hpoenixf/fundlix-data/pull/99)
+- **Alpaca IEX:** A missing or unusable local key pair reports `credentials-required` without sending a request; an HTTP 401/403 reports `provider-forbidden`. The CLI gives a next step and a clearly labelled offline example. It neither substitutes a synthetic price nor changes entitlements. [#98](https://github.com/hpoenixf/fundlix-data/pull/98)
+
+中文：MCP 的内置合成样例现在自带能直接查询的日期，不用猜哪天有净值，也不会把收盘价当作净值。Alpaca 查询失败时可以分清是本地没有可用凭据，还是供应商拒绝了请求；离线示例不会替代真实行情。本版不代表已经验收真实 AI 客户端回答或获准访问 Alpaca 行情。
+
 ## 1.6.1
 
 - Fix a gap in the offline source guide: `fundlix-data route alpaca-iex-close` now points to the existing Alpaca historical IEX reader in English or Chinese. Discovery requires no keys and sends no request. Reading a price still requires an authorized Alpaca key pair; an IEX bar is not a consolidated US close. No provider, data entitlement or live-market verification was added ([#95](https://github.com/hpoenixf/fundlix-data/pull/95)).

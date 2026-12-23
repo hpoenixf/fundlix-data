@@ -6,6 +6,8 @@
 
 A read-only TypeScript library for dated fund observations, disclosed holdings, annual revenue and official reference rates. Each result keeps the source, units and observation date where known. No database, agent runtime, model or account is required for the offline demo.
 
+In 1.6.2, the [MCP sample catalog](MCP.md) gives you a complete dated query to run offline. An [Alpaca history request](CONNECT.md#130--alpaca-basic-history) now tells you whether your key pair was missing locally or the provider refused it.
+
 Version 1.6.0 adds opt-in CPI-U to MCP and rejects stale history cursors, malformed Wind rows and later SOFR recalculations mislabelled as published revisions. See [Changes](CHANGELOG.md).
 
 Version 1.5.0 expands offline source discovery and MCP read-only capability hints, and strengthens cancellation, publication chronology and ambiguous disclosure handling. See [Changes](CHANGELOG.md) for limits and evidence.
@@ -25,7 +27,7 @@ npm install --save-exact --ignore-scripts @fundlix/data@latest
 ./node_modules/.bin/fundlix-data
 ```
 
-For a reproducible example, run `npm install --save-exact --ignore-scripts @fundlix/data@1.6.1` instead. Installation needs npm access; the demo does not. If 1.6.1 is not yet published, build this checkout and install its local tarball instead.
+For a reproducible example, run `npm install --save-exact --ignore-scripts @fundlix/data@1.6.2` instead. Installation needs npm access; the demo does not. If 1.6.2 is not yet published, build this checkout and install its local tarball instead.
 
 The sample selects a synthetic unit NAV of `1.2345` for 2028-02-29. Check the metric, observation date and source together: the closing price in the same fixture is **not** the NAV. This command makes no vendor request. Live HiThink NAV reconciliation with the fund manager is still pending.
 

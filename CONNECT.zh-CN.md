@@ -9,7 +9,7 @@
 这道题用包里的虚构数据。[直接在终端试](#1-先在本机试一条)不需要数据 Key 或模型账户。你也可以把下面这段复制给已有的 Codex 或 Claude Code：
 
 ```text
-用 @fundlix/data 1.6.1 自带的离线样例回答：2028-02-29 的单位净值是多少？为什么不能拿同一份样例里的场内收盘价替代？
+用 @fundlix/data 1.6.2 自带的离线样例回答：2028-02-29 的单位净值是多少？为什么不能拿同一份样例里的场内收盘价替代？
 在空目录安装固定版本后运行 ./node_modules/.bin/fundlix-data，只读本机样例；不要访问数据供应商或提示我配置 Key。
 报告数值、指标、日期和来源类型，并明确这是 synthetic 样例，不是实际基金净值。
 ```
@@ -21,7 +21,7 @@
 ```text
 我想查询 2025-01-02 的美国十年期国债收益率，按 2025-01-06 当时可见的数据核对。
 
-请用 @fundlix/data 1.6.1 帮我在当前项目完成这一个只读任务。
+请用 @fundlix/data 1.6.2 帮我在当前项目完成这一个只读任务。
 先检查 Node 版本和现有依赖。若未安装，在新的临时目录安装固定版本，运行离线样例和 --help。
 阅读包内 CONNECT.zh-CN.md，说明需要哪个来源、什么权限、是否有免 Key 方案。
 只检查相关环境变量有没有值。缺少时给我官方申请链接、菜单位置和变量名，
@@ -48,7 +48,7 @@
 ```sh
 node --version
 npm init -y
-npm install --save-exact --ignore-scripts @fundlix/data@1.6.1
+npm install --save-exact --ignore-scripts @fundlix/data@1.6.2
 ./node_modules/.bin/fundlix-data
 ```
 
@@ -121,13 +121,13 @@ This product uses the FRED® API but is not endorsed or certified by the Federal
 
 ### 1.3.0 · Alpaca Basic 历史日线
 
-先核对[地区和账户权限、行情方案](https://docs.alpaca.markets/us/docs/about-market-data-api)，仅在已有授权的本机注入 `APCA_API_KEY_ID` 和 `APCA_API_SECRET_KEY`。安装 1.3.0 后执行以下命令。
+先核对[地区和账户权限、行情方案](https://docs.alpaca.markets/us/docs/about-market-data-api)，仅在已有授权的本机注入 `APCA_API_KEY_ID` 和 `APCA_API_SECRET_KEY`。安装上面固定的版本后执行以下命令。
 
 ```sh
 ./node_modules/.bin/fundlix-data us-close --live alpaca IVV 2025-06-12
 ```
 
-输出是 IEX 单市场的美元未复权日收盘价，时间戳表示纽约当日的日线起点。返回 `forbidden` 时看 `reason`：`credentials-required` 是本地凭据不完整或格式不对，请求没有发出；`provider-forbidden` 是供应商返回 401/403，请核对密钥和 IEX 行情权限。429 返回 `rate-limited`，不要连续重试；未结束的纽约日期返回 `historical-only`，缺日不借用前一天。不要混用分红或拆股调整后的价格。命令行 JSON 的 `nextStep` 给出下一步，`offlineExample` 是可手动运行的合成示例，不会自动请求或替代真实行情。移除两个变量即可禁用。离线可运行 `./node_modules/.bin/fundlix-data` 看合成基金样例。授权边界与 [Yahoo Finance 暂不自动接入的依据](PROVIDERS.md)见来源说明。
+输出是 IEX 单市场的美元未复权日收盘价，时间戳表示纽约当日的日线起点。1.6.2 返回 `forbidden` 时看 `reason`：`credentials-required` 是本地凭据不完整或格式不对，请求没有发出；`provider-forbidden` 是供应商返回 401/403，请核对密钥和 IEX 行情权限。429 返回 `rate-limited`，不要连续重试；未结束的纽约日期返回 `historical-only`，缺日不借用前一天。不要混用分红或拆股调整后的价格。命令行 JSON 的 `nextStep` 给出下一步，`offlineExample` 是可手动运行的合成示例，不会自动请求或替代真实行情。移除两个变量即可禁用。离线可运行 `./node_modules/.bin/fundlix-data` 看合成基金样例。授权边界与 [Yahoo Finance 暂不自动接入的依据](PROVIDERS.md)见来源说明。
 
 ## 离线找入口
 
