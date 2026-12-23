@@ -14,6 +14,8 @@ import {
   knownBy,
   year,
   fundRows,
+  listedProfile,
+  listedPrice,
   levels,
   fxQuery,
   rates,
@@ -32,7 +34,7 @@ test('full calendar year preserves raw values, event units and separate missing 
   assert.equal(nav.days.length, 365);
   assert.equal(nav.days[0].status, 'missing');
   assert.equal(nav.days.at(-1).row.value, 102);
-  assert.equal(price.days.at(-1).row.value, 101);
+  assert.ok(price.days.every(d => d.status === 'missing' && d.row === null));
   assert.equal(adjusted.days.at(-1).row.adjustment, null);
   assert.equal(cash.days.at(-1).row.unit, 'per-ten-shares');
   assert.equal(split.days.find((x) => x.row).row.direction, 'new-per-old');
@@ -60,14 +62,36 @@ test('unit NAV cannot silently switch the currency of the selected share class',
   }
   const reported = (result, metric) => result.series.find(s => s.metric === metric).days.find(d => d.row).row;
   const cash = { ...fundRows.find(r => r.metric === 'cash-distribution'), currency: 'USD' };
-  const price = { ...fundRows.find(r => r.metric === 'raw-price'), currency: 'USD' };
-  const cny = readFundSeries(year, [last, cash, price], levels);
+  const price = { ...listedPrice, currency: 'USD' };
+  const cny = readFundSeries(year, [last, cash], levels);
   assert.deepEqual(reported(cny, 'unit-nav'), last);
   assert.deepEqual(reported(cny, 'cash-distribution'), cash);
-  assert.deepEqual(reported(cny, 'raw-price'), price);
+  const listed = readFundSeries({ ...year, profile: listedProfile }, [price], []);
+  assert.deepEqual(reported(listed, 'raw-price'), price);
   assert.equal(cny.benchmark.find(d => d.row).row.currency, 'USD');
   const dollars = readFundSeries({ ...year, profile: { ...profile, currency: 'USD' } }, [usd], []);
   assert.deepEqual(reported(dollars, 'unit-nav'), usd);
+});
+
+test('an unlisted OTC share has NAV, not the target ETF market price', () => {
+  const feeder = { ...profile, targetEtf: listedProfile.fund };
+  const query = { ...year, profile: feeder };
+  const quotedAsFeeder = { ...listedPrice, fund: feeder.fund };
+  const invalid = { code: 'FUND_DATA_INVALID_CONTRACT' };
+  for (const p of [profile, feeder]) {
+    assert.throws(() => readFundSeries({ ...year, profile: p }, [quotedAsFeeder], []), invalid);
+  }
+  assert.throws(() => readFundSeries(query, [listedPrice], []), invalid);
+  const priceOnLastDay = (q, rows) =>
+    readFundSeries(q, rows, []).series.find(s => s.metric === 'raw-price').days.at(-1);
+  const missing = priceOnLastDay(query, [{ ...quotedAsFeeder, value: null }]);
+  assert.equal(missing.status, 'missing');
+  assert.equal(missing.row.value, null);
+  assert.equal(priceOnLastDay(query, []).row, null);
+  assert.deepEqual(priceOnLastDay({ ...year, profile: listedProfile }, [listedPrice]).row, listedPrice);
+  const rows = readFundSeries(query, fundRows, []).series;
+  assert.equal(rows.find(s => s.metric === 'unit-nav').days.at(-1).row.value, 102);
+  assert.equal(rows.find(s => s.metric === 'cash-distribution').days.at(-1).row.value, 3);
 });
 
 test('benchmark points cannot silently change the disclosed index currency', () => {

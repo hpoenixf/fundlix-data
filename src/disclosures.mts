@@ -105,6 +105,9 @@ export function readFundSeries(
     // A unit NAV belongs to the selected share denomination, not the trading
     // currency of a listing, a dividend payment or the contract benchmark.
     if (r.metric === 'unit-nav') check(r.currency === p.currency);
+    // A target ETF is not a listing of its off-exchange feeder share.
+    if (r.metric === 'raw-price' && p.fund.market === 'CN-OTC' && p.listedAs === null)
+      check(r.value === null);
     check(r.includesIncome === null || typeof r.includesIncome === 'boolean');
     if (r.metric === 'cash-distribution') check(fundDay(r.exDate) && r.exDate === r.effectiveOn);
     if (r.metric === 'split' || r.metric === 'adjustment-factor')

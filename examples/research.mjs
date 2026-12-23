@@ -17,6 +17,8 @@ import {
   knownBy,
   year,
   fundRows,
+  listedProfile,
+  listedPrice,
   levels,
   fxQuery,
   rates,
@@ -59,6 +61,8 @@ console.log(
         records: days.filter((d) => d.history.length),
         gaps: days.filter((d) => !d.row).length
       })),
+      listedMarketPrice: readFundSeries({ ...year, profile: listedProfile }, [listedPrice], [])
+        .series.find(({ metric }) => metric === 'raw-price').days.at(-1).row,
       benchmark: raw.benchmark.filter((d) => d.history.length),
       closingDay: raw.benchmark.at(-1),
       fx: readFxSeries(fxQuery, rates),

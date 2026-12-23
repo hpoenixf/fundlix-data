@@ -60,7 +60,6 @@ export const fundRows = [
   { ...nav, ...record('2025-01-02', 100) },
   nav,
   { ...nav, ...record('2025-12-31', 103), revision: 'v2', disclosedOn: '2026-02-03' },
-  { ...nav, metric: 'raw-price', value: 101 },
   { ...nav, metric: 'provider-adjusted', value: 105, adjustment: null, includesIncome: null },
   { ...nav, metric: 'cash-distribution', value: 3, exDate: '2025-12-31', unit: 'per-ten-shares' },
   { ...nav, ...record('2025-06-05', 2), metric: 'split', unit: 'ratio', direction: 'new-per-old' },
@@ -73,6 +72,15 @@ export const fundRows = [
     includesIncome: null
   }
 ];
+// Synthetic listed share: its market price is not a price of the OTC share above.
+export const listedProfile = {
+  ...profile, fund: { market: 'SSE', code: '999990', shareClass: null },
+  name: 'Synthetic listed ETF', parentId: 'demo-listed', listedAs: '999990.SH'
+};
+export const listedPrice = {
+  ...record('2025-12-31', 101), metric: 'raw-price', fund: listedProfile.fund,
+  unit: 'per-share', currency: 'CNY', includesIncome: false
+};
 export const levels = ['2025-01-02', '2025-12-30'].map((d, i) => ({
   ...record(d, 100 + i),
   id: 'DEMO-TR',
