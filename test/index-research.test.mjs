@@ -184,6 +184,38 @@ test('Wind host projection preserves request-only identity, raw quotes and gaps 
     assert.equal(r.observations[0].fund.market, windCode.endsWith('.SH') ? 'SSE' : 'SZSE');
   }
 });
+test('Wind 1d MATCH does not turn a same-Shanghai-day bar into a confirmed close', () => {
+  const day = '2026-06-02';
+  const query = { ...windQuery, beginDate: '2026-06-01', endDate: day };
+  const projection = { ...wind, beginDate: query.beginDate, endDate: day,
+    identityConfirmation: 'response-column',
+    rows: [{ date: '2026-06-01', close: 1.2 }, { date: day, close: 1.25 }] };
+  for (const retrievedAt of ['2026-06-01T16:00:00.000Z', '2026-06-02T02:00:00.000Z', '2026-06-02T15:59:59.999Z']) {
+    const result = mapWindCloses({ ...query, retrievedAt }, projection);
+    assert.equal(result.status, 'available', 'the preceding day remains present');
+    assert.deepEqual(result.observations.map(row => [row.status, row.value]), [['available', '1.2'], ['missing', null]]);
+    assert.deepEqual(result.unconfirmedCloseDays, [day]);
+    const pending = result.observations[1];
+    assert.equal(pending.basis, 'close-unadjusted');
+    assert.equal(pending.source.identityEvidence, 'verified-response');
+    assert.equal(pending.disclosedOn, null);
+    assert.equal(pending.retrievedAt, retrievedAt);
+  }
+  const nextDay = mapWindCloses({ ...query, retrievedAt: '2026-06-02T16:00:00.000Z' }, projection);
+  assert.equal(nextDay.observations[1].value, '1.25');
+  assert.equal(nextDay.observations[1].disclosedOn, null);
+  assert.equal(Object.hasOwn(nextDay, 'unconfirmedCloseDays'), false);
+  const sameDay = { ...query, beginDate: day, retrievedAt: '2026-06-02T02:00:00.000Z' };
+  const solo = { ...projection, beginDate: day, rows: [{ date: day, close: 1.25 }] };
+  assert.equal(mapWindCloses(sameDay, solo).status, 'missing');
+  for (const rows of [[], [{ date: day, close: null }]]) {
+    const absent = mapWindCloses(sameDay, { ...solo, rows });
+    assert.equal(absent.observations[0].value, null);
+    assert.equal(Object.hasOwn(absent, 'unconfirmedCloseDays'), false);
+  }
+  assert.throws(() => mapWindCloses(sameDay, { ...solo, rows: [{ date: day, close: -1 }] }));
+  assert.throws(() => mapWindCloses({ ...sameDay, retrievedAt: '2026-06-01T15:59:59.999Z' }, solo));
+});
 test('Wind rejects 32 days, duplicated dates, NAV, uncertain adjustments and mismatches', () => {
   for (const patch of [
     { endDate: '2026-07-02' },
