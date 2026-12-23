@@ -103,6 +103,10 @@ function annual(r: AnnualTable) {
       ['country', 'region', 'province', 'city'].includes(r.level)
   );
 }
+// These contracts represent observed calendar years, not forecasts or year-to-date totals.
+function checkAnnualValue(r: AnnualTable, value: number | null) {
+  if (value !== null) check(r.disclosedOn >= r.year + '-12-31');
+}
 export function readConsumption(
   query: Pick<
     Consumption,
@@ -141,6 +145,7 @@ export function readConsumption(
         ['annual', 'monthly'].includes(r.frequency)
     );
     check(r.value === null || (Number.isFinite(r.value) && r.value >= 0));
+    if (r.frequency === 'annual') checkAnnualValue(r, r.value);
     check(
       r.householdSize === null ||
         (Number.isFinite(r.householdSize) && r.householdSize > 0 && label(r.householdSizeSource))
@@ -208,6 +213,7 @@ export function readWage(
             r.value === null &&
             (r.growthPercent === null || Number.isFinite(r.growthPercent))
     );
+    checkAnnualValue(r, r.value ?? r.growthPercent);
   }
   return vintage(selected, query.knownBy);
 }
