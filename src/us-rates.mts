@@ -46,6 +46,23 @@ export async function readFredDgs10(on: string, options: KeyOptions & { vintage?
   }).toString();
   let confirmed: string | null = null;
   const r = await referenceGet(url, options, (body) => {
+    const expectedEnvelope = {
+      observation_start: on,
+      observation_end: on,
+      units: 'lin',
+      output_type: 1,
+      offset: 0
+    };
+    if (Object.entries(expectedEnvelope).some(([key, value]) => Object.hasOwn(body, key) && body[key] !== value))
+      return failure('invalid-response');
+    const hasRealtime = Object.hasOwn(body, 'realtime_start') || Object.hasOwn(body, 'realtime_end');
+    if (
+      hasRealtime &&
+      (!fundDay(body.realtime_start) ||
+        body.realtime_start !== body.realtime_end ||
+        (vintage !== undefined && body.realtime_start !== vintage))
+    )
+      return failure('invalid-response');
     const rows = body.observations;
     if (!Array.isArray(rows) || body.count !== rows.length || rows.length > 1)
       return failure('invalid-response');
@@ -57,6 +74,7 @@ export async function readFredDgs10(on: string, options: KeyOptions & { vintage?
       !fundDay(row.realtime_start) ||
       row.realtime_start !== row.realtime_end ||
       (vintage !== undefined && row.realtime_start !== vintage) ||
+      (hasRealtime && row.realtime_start !== body.realtime_start) ||
       row.realtime_start < on
     )
       return failure('invalid-response');
