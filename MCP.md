@@ -22,7 +22,7 @@ Set the host's `command` to the first path and the sole `args` entry to the seco
 
 This starts the installed version without running npm or depending on the host's working directory. If you move the installation or change Node versions, resolve the paths again. When the host always starts in the installation project, `npx --no-install fundlix-data-mcp` is also a shortcut. With an unrelated working directory and a cold offline cache, that shortcut can fail before MCP starts even though the package is installed elsewhere. A registration entry alone is not proof: open a fresh client session and list tools; the default server should expose `list_data`, `describe_data`, and `query_data`.
 
-The existing `fundlix-data` CLI can also start this server with `fundlix-data --mcp-server`. No key or environment variable is required. The server advertises only read-only tools. For negotiated MCP 2025-03-26, all three descriptors explicitly set `readOnlyHint: true`. Catalog and descriptor reads have `openWorldHint: false`; `query_data` is also closed by default but advertises `openWorldHint: true` when SOFR or CPI-U is explicitly enabled. These are descriptive [MCP tool annotations](https://blog.modelcontextprotocol.io/posts/2026-03-16-tool-annotations/), not authorization or a client approval override. Older 2024-11-05 clients keep the original descriptor shape.
+The existing `fundlix-data` CLI can also start this server with `fundlix-data --mcp-server`. No key or environment variable is required. The server advertises only read-only tools. For negotiated MCP 2025-03-26, all three descriptors explicitly set `readOnlyHint: true`. Catalog and descriptor reads have `openWorldHint: false`; `query_data` is also closed by default but advertises `openWorldHint: true` when a public data source is explicitly enabled. These are descriptive [MCP tool annotations](https://blog.modelcontextprotocol.io/posts/2026-03-16-tool-annotations/), not authorization or a client approval override. Older 2024-11-05 clients keep the original descriptor shape.
 
 In a `tools/call` request, clients may attach an optional MCP `params._meta` object, such as a progress token. The server ignores it; it does not stream progress or widen the validated tool arguments. Do not place protocol metadata inside `params.arguments`.
 
@@ -44,9 +44,9 @@ Every fund-observation result retains the selected observation's original date, 
 
 For a fund query with an impossible date (for example, February 30), do not retry it as missing market data. Builds with date diagnostics keep `FUND_DATA_INVALID_CONTRACT` as the first text block and `structuredContent.error`; the optional `structuredContent.diagnostic` names `query.on` or `query.knownBy` and gives `invalid-calendar-date` or `before-observation-date`. Check the two requested dates rather than silently moving a cutoff. A valid date with no matching row still returns `status: "missing"` and `observation: null`, not a tool error. The pinned npm 1.6.3 does not supply these field hints.
 
-Errors are returned as MCP tool errors with stable messages such as `LOCAL_OBSERVATIONS_REQUIRED`, `UNKNOWN_DATASET`, `INVALID_CURSOR`, or the underlying Fundlix validation code. There is no live provider access by default; the explicitly enabled SOFR and CPI-U options are the only exceptions. Existing CLI commands and library functions keep their separate authorization and network behavior.
+Errors are returned as MCP tool errors with stable messages such as `LOCAL_OBSERVATIONS_REQUIRED`, `UNKNOWN_DATASET`, `INVALID_CURSOR`, or the underlying Fundlix validation code. There is no live provider access by default; only explicitly enabled public readers can use the network. Existing CLI commands and library functions keep their separate authorization and network behavior.
 
-Builds with [MCP cancellation](https://modelcontextprotocol.io/specification/2025-03-26/basic/utilities/cancellation) honor a client's `notifications/cancelled` for an in-flight public SOFR or CPI-U query. The server aborts that read and does not send a late result. This does not undo a request already sent to the provider, stop another query, or revoke access for the session. Restart without the relevant public flag to disable future reads. The pinned npm 1.6.3 ignores cancellation notifications.
+Builds with [MCP cancellation](https://modelcontextprotocol.io/specification/2025-03-26/basic/utilities/cancellation) honor a client's `notifications/cancelled` for an in-flight public data query. The server aborts that read and does not send a late result. This does not undo a request already sent to the provider, stop another query, or revoke access for the session. Restart without the relevant public flag to disable future reads. The pinned npm 1.6.3 ignores cancellation notifications.
 
 ### First public SOFR observation
 
@@ -63,6 +63,14 @@ In builds with the dated public example, `list_data` and `describe_data` expose 
 ### Public CPI-U
 
 Use `fundlix-data-mcp --public-cpi-u` (or `fundlix-data --mcp-server --public-cpi-u`) to opt into the official BLS exact-month reader. It does not enable SOFR or any other provider. Call `query_data` with `{"dataset":"reference-statistics.cpi-u","query":{"metric":"statistics.cpi-u","month":"2025-01"}}`. A fund code and a day are neither required nor accepted. Builds with the CPI-U example also expose the same complete query in `series[0].exampleQuery` on discovery; on npm 1.6.3 use the explicit arguments above. The observation is a monthly, unadjusted CPI-U index level (1982–84 = 100), not an inflation rate, publication timestamp or historical vintage. The published npm 1.6.3 pinned above searches a rolling three-year window; older observations can appear missing even when BLS published them. Builds containing the exact-year query ask BLS for the specified year once. A missing month is never zero. No API key is required.
+
+### Public USD/CAD reference rate
+
+In builds with `--public-boc-fx`, start `fundlix-data-mcp --public-boc-fx` (or `fundlix-data --mcp-server --public-boc-fx`). This enables only the Bank of Canada’s `FXUSDCAD` series. The pinned npm 1.6.3 supports the CLI command `fundlix-data boc-usd-cad --on 2025-10-01`, not this MCP flag.
+
+Call `query_data` with `{"dataset":"reference-fx.usd-cad","query":{"metric":"fx.usd-cad","on":"2025-10-01"}}` or use the dated `exampleQuery` from discovery. This is the indicative daily average of **CAD per 1 USD**, not USD per CAD, a live quote or a trading price. On success, read the decimal string, the exact observation day and the source. A successful exact-date read of an empty series gives `not-reported`; an HTTP 429 gives `rate-limited`; connection or response failures give `unavailable`. All three return a null observation, never a previous day’s rate.
+
+[Bank of Canada Valet](https://www.bankofcanada.ca/valet-api-how-to/) provides the original data free of charge. Attribute the Bank, identify any changes and follow the [terms](https://www.bankofcanada.ca/terms/), including notifying prospective users of paid services in advance that the data is available free from the Bank.
 
 ### Historical SOFR
 
