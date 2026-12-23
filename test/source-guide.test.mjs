@@ -51,7 +51,7 @@ test('mixed and unknown requests do not guess an entitlement or echo input', () 
 });
 test('offline CLI rejects provider and secret access', () => {
   const guard = `globalThis.fetch=()=>{throw Error("network")};
-  process.env=new Proxy(process.env,{get(t,k){if(String(k).endsWith("_API_KEY"))throw Error("secret read");return Reflect.get(t,k)}});`;
+  process.env=new Proxy(process.env,{get(t,k){if(String(k).endsWith("_API_KEY") || k === "FUNDLIX_SEC_USER_AGENT")throw Error("secret/contact read");return Reflect.get(t,k)}});`;
   for (const row of routes) {
     const res = spawnSync(
       process.execPath,
@@ -107,4 +107,32 @@ test('two public route IDs guide the next explicit read without promising a valu
   for (const q of ['US inflation rate', 'ECB EUR per USD reference rate', 'cpi-u check-eur-usd']) {
     assert.equal(findRoute(q).status, 'unsupported');
   }
+});
+
+test('Treasury vintage and SEC annual revenue have explicit, distinct offline routes', () => {
+  const fred = findRoute('fred-dgs10');
+  assert.equal(fred.status, 'supported');
+  assert.equal(fred.route.accountRequired, true);
+  assert.deepEqual(fred.route.variables, ['FRED_API_KEY']);
+  assert.match(fred.route.next, /--vintage/);
+  const sec = findRoute('sec-edgar');
+  assert.equal(sec.status, 'supported');
+  assert.equal(sec.route.accountRequired, false);
+  assert.equal(sec.route.permission, 'public-contact-required');
+  assert.deepEqual(sec.route.variables, ['FUNDLIX_SEC_USER_AGENT']);
+  for (const [lookup, status] of [[fred, 'forbidden'], [sec, 'SEC_USER_AGENT_REQUIRED']]) {
+    const guard = 'globalThis.fetch=()=>{throw Error("unexpected network dispatch")};';
+    const [bin, ...args] = lookup.route.next.split(' ');
+    assert.equal(bin, 'fundlix-data');
+    const result = spawnSync(process.execPath, [
+      '--import', 'data:text/javascript,' + encodeURIComponent(guard), 'src/cli.mts', ...args
+    ], { encoding: 'utf8', env: {} });
+    assert.equal(result.status, 1);
+    if (lookup === fred) assert.equal(JSON.parse(result.stdout).status, status);
+    else {
+      assert.equal(result.stdout, '');
+      assert.equal(result.stderr.trim(), status);
+    }
+  }
+  assert.equal(findRoute('FRED and SEC').status, 'unsupported');
 });

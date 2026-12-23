@@ -34,6 +34,28 @@ export const routes = [
     next: 'fundlix-data check-eur-usd --on 2026-01-05'
   },
   {
+    id: 'fred-dgs10',
+    questions: ['US ten-year Treasury yield vintage', '美国十年期国债收益率历史版本'],
+    entry: 'standalone',
+    metric: 'ten-year-treasury-yield-percent',
+    accountRequired: true,
+    permission: 'fred-api-key',
+    variables: ['FRED_API_KEY'],
+    official: 'https://fredaccount.stlouisfed.org/apikeys',
+    next: 'fundlix-data fred-dgs10 --live 2025-01-02 --vintage 2025-01-06'
+  },
+  {
+    id: 'sec-edgar',
+    questions: ['Apple annual revenue SEC filing', '苹果公司 SEC 年报营业收入'],
+    entry: 'standalone',
+    metric: 'annual-revenue-usd',
+    accountRequired: false,
+    permission: 'public-contact-required',
+    variables: ['FUNDLIX_SEC_USER_AGENT'],
+    official: 'https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data',
+    next: 'fundlix-data sec-edgar --issuer AAPL --period-end 2025-09-27'
+  },
+  {
     id: 'hithink-nav',
     questions: [
       'HiThink OTC fund unit NAV',
