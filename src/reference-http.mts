@@ -49,8 +49,15 @@ export async function referenceGet(
       signal
     });
     received = true;
+    // Abort can win after dispatch even if the transport returns a late response.
+    // Do not read its body or project its HTTP status into a historical observation.
+    if (signal.aborted) {
+      void response.body?.cancel().catch(() => {});
+      signal.throwIfAborted();
+    }
     if (response.status === 400 && parseBadRequest) {
       const error = await boundedBody(response);
+      signal.throwIfAborted();
       if (object(error) && error.status === 'error' && error.code === 400) return parse(error);
       return failure('unavailable');
     }
