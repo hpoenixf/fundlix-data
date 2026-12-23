@@ -102,6 +102,9 @@ export function readFundSeries(
         label(r.currency) &&
         /^[A-Z]{3}$/.test(r.currency)
     );
+    // A unit NAV belongs to the selected share denomination, not the trading
+    // currency of a listing, a dividend payment or the contract benchmark.
+    if (r.metric === 'unit-nav') check(r.currency === p.currency);
     check(r.includesIncome === null || typeof r.includesIncome === 'boolean');
     if (r.metric === 'cash-distribution') check(fundDay(r.exDate) && r.exDate === r.effectiveOn);
     if (r.metric === 'split' || r.metric === 'adjustment-factor')
