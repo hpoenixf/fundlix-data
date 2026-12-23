@@ -27,7 +27,7 @@ npm install --save-exact --ignore-scripts @fundlix/data@latest
 ./node_modules/.bin/fundlix-data
 ```
 
-For a reproducible example, run `npm install --save-exact --ignore-scripts @fundlix/data@1.6.2` instead. Installation needs npm access; the demo does not. If 1.6.2 is not yet published, build this checkout and install its local tarball instead.
+For a reproducible example, run `npm install --save-exact --ignore-scripts @fundlix/data@1.6.3` instead. Installation needs npm access; the demo does not. If 1.6.3 is not yet published, build this checkout and install its local tarball instead.
 
 The sample selects a synthetic unit NAV of `1.2345` for 2028-02-29. Check the metric, observation date and source together: the closing price in the same fixture is **not** the NAV. This command makes no vendor request. Live HiThink NAV reconciliation with the fund manager is still pending.
 
