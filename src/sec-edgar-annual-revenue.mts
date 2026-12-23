@@ -184,15 +184,22 @@ async function readJson(
   fetchImpl: typeof fetch,
   now: () => number
 ): Promise<Body> {
+  const deadline = AbortSignal.timeout(12000);
   let response: Response;
   try {
     response = await fetchImpl(url, {
       method: 'GET',
       headers: { 'User-Agent': userAgent, Accept: 'application/json' },
       redirect: 'error',
-      signal: AbortSignal.timeout(12000)
+      signal: deadline
     });
   } catch {
+    throw new SecEdgarError('SEC_UNREACHABLE');
+  }
+  // A non-cooperative transport can still resolve after the deadline. Neither
+  // its provider status nor its body may become a filing evidence document.
+  if (deadline.aborted) {
+    void response.body?.cancel().catch(() => undefined);
     throw new SecEdgarError('SEC_UNREACHABLE');
   }
   const reject = async (code: string): Promise<never> => {
@@ -216,6 +223,10 @@ async function readJson(
   try {
     while (true) {
       const { done, value } = await reader.read();
+      if (deadline.aborted) {
+        void reader.cancel().catch(() => undefined);
+        throw new SecEdgarError('SEC_UNREACHABLE');
+      }
       if (done) break;
       total += value.byteLength;
       if (total > limit) {
