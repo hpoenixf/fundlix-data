@@ -165,3 +165,30 @@ test('Alpaca discovery describes the single-venue history reader without grantin
   assert.equal(quote.status, 'forbidden');
   assert.equal(quote.value, null);
 });
+
+test('whole-market turnover and breadth stay unsupported; manual pages are not data or providers', () => {
+  const guard = `globalThis.fetch=()=>{throw Error('unexpected network')};
+    process.env=new Proxy(process.env,{get(t,k){if(/KEY|SECRET|TOKEN/.test(String(k)))throw Error('unexpected credential access');return Reflect.get(t,k)}});`;
+  for (const [q, metric] of [['今天A股全市场成交额', 'turnover'], ['A-share market breadth', 'advancers-and-decliners']]) {
+    const cli = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(guard),
+      'src/cli.mts', 'route', q], { env: {}, encoding: 'utf8' });
+    assert.equal(cli.status, 1);
+    assert.equal(cli.stderr, '');
+    const result = JSON.parse(cli.stdout);
+    assert.equal(result.schema, 'fundlix-data-route@1');
+    assert.equal(result.status, 'unsupported');
+    assert.equal(result.route, null);
+    assert.equal(result.guidance.metric, metric);
+    assert.match(result.guidance.note, q.startsWith('A-share') ? /index move/ : /涨跌家数/);
+    assert.equal(result.guidance.observation, null);
+    assert.equal(result.guidance.reason, 'no-verified-cross-venue-source');
+    assert.deepEqual(result.guidance.venuePages.map(({ venue, url }) => [venue, new URL(url).hostname]),
+      [['SSE', 'www.sse.com.cn'], ['SZSE', 'www.szse.cn'], ['BSE', 'www.bse.cn']]);
+  }
+  assert.equal(findRoute('今天A股全市场涨跌家数？').guidance.metric, 'advancers-and-decliners');
+  assert.equal(findRoute('  A-share   market turnover  ').guidance.metric, 'turnover');
+  for (const q of ['沪深两市成交额', 'CSI 300 turnover', 'A-share market breadth & SOFR', 'private-input'])
+    assert.equal('guidance' in findRoute(q), false);
+  assert.equal(findRoute('wind-csi300-snapshot').status, 'supported');
+  assert.equal('guidance' in findRoute(), false);
+});

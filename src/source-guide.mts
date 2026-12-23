@@ -118,6 +118,17 @@ export const routes = [
   }
 ] as const;
 const normalize = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+// Manual navigation for explicitly market-wide metrics, not a data route. Do
+// not map ETFs, index turnover, or a narrower two-venue request to this scope.
+const marketWideMetrics = [
+  { metric: 'turnover', aliases: ['a-share market turnover', '今天a股全市场成交额', 'a股全市场成交额'] },
+  { metric: 'advancers-and-decliners', aliases: ['a-share market breadth', '今天a股全市场涨跌家数', 'a股全市场涨跌家数'] }
+] as const;
+const venuePages = [
+  { venue: 'SSE', url: 'https://www.sse.com.cn/market/stockdata/overview/day/' },
+  { venue: 'SZSE', url: 'https://www.szse.cn/market/' },
+  { venue: 'BSE', url: 'https://www.bse.cn/static/statisticdata.html' }
+] as const;
 export function findRoute(question?: string) {
   const meta = {
     schema: 'fundlix-data-route@1',
@@ -128,7 +139,15 @@ export function findRoute(question?: string) {
   if (question === undefined) return { ...meta, status: 'catalog', routes };
   const key = normalize(question);
   const route = routes.find((r) => [r.id, ...r.questions].some((a) => normalize(a) === key));
-  return route
-    ? { ...meta, status: 'supported', route }
-    : { ...meta, status: 'unsupported', route: null };
+  if (route) return { ...meta, status: 'supported', route };
+  const unsupported = { ...meta, status: 'unsupported', route: null };
+  const metric = marketWideMetrics.find(({ aliases }) =>
+    aliases.some((alias) => alias === key.replace(/[?？]$/u, '')));
+  if (!metric) return unsupported;
+  return { ...unsupported, guidance: { metric: metric.metric, observation: null,
+    reason: 'no-verified-cross-venue-source', venuePages,
+    note: key.startsWith('a-share') ?
+      'Check each venue’s date, session, share universe and units. Stock turnover may include non-A shares. An index move is not a count of advancing or declining stocks.' :
+      '分交易所核对日期、盘中或收盘口径、A 股范围及单位。股票总额不一定是 A 股成交额，指数涨跌也不是涨跌家数。'
+  } };
 }
