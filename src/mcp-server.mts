@@ -452,6 +452,7 @@ export function startMcpServer(
   };
   const output = options.output ?? process.stdout;
   const input = createInterface({ input: options.input ?? process.stdin, crlfDelay: Infinity });
+  let negotiatedProtocol: string | undefined;
   input.on('line', async (line) => {
     if (Buffer.byteLength(line) > 512 * 1024) {
       reply(errorResponse(null, -32600, 'Request too large'), output);
@@ -486,8 +487,9 @@ export function startMcpServer(
           const requested = params.protocolVersion;
           const supported = ['2025-03-26', '2024-11-05'];
           if (typeof requested !== 'string') throw new Error('INVALID_PROTOCOL_VERSION');
+          negotiatedProtocol = supported.includes(requested) ? requested : '2025-03-26';
           result = {
-            protocolVersion: supported.includes(requested) ? requested : '2025-03-26',
+            protocolVersion: negotiatedProtocol,
             capabilities: { tools: { listChanged: false } },
             serverInfo: { name: 'fundlix-data', version: packageVersion },
             instructions:
@@ -512,7 +514,20 @@ export function startMcpServer(
             const query = queryToolSchema.properties.query as { oneOf: unknown[] };
             query.oneOf = query.oneOf.slice(0, 1);
           }
-          result = { tools };
+          // Read-only and external-reach hints are protocol metadata, not a
+          // permission grant. An explicit public SOFR opt-in can reach NY Fed.
+          // Keep the pre-annotation protocol’s descriptor shape unchanged.
+          result = {
+            tools: negotiatedProtocol === '2025-03-26'
+              ? tools.map((tool) => ({
+                  ...tool,
+                  annotations: {
+                    readOnlyHint: true,
+                    openWorldHint: tool.name === 'query_data' && publicSofr
+                  }
+                }))
+              : tools
+          };
           break;
         }
         case 'tools/call':
