@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
+import { fundDay } from './fund-observation.mts';
 
 // The first slice deliberately has no arbitrary ticker resolver, origin, or query URL.
 const issuer = { ticker: 'AAPL', cik: '0000320193' };
@@ -12,12 +13,7 @@ const maxAgeMs = 15 * 60 * 1000;
 const yearBounds = [350, 380] as const;
 const field = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-const asDate = (value: unknown): string | undefined => {
-  if (typeof value !== 'string' || value.length !== 10 || !/^\d{4}-\d{2}-\d{2}$/u.test(value))
-    return;
-  const stamp = Date.parse(value + 'T00:00:00Z');
-  if (Number.isFinite(stamp) && new Date(stamp).toISOString().slice(0, 10) === value) return value;
-};
+const asDate = (value: unknown): string | undefined => (fundDay(value) ? value : undefined);
 const elapsedDays = (start: string, end: string) =>
   (Date.parse(end) - Date.parse(start)) / 86400000 + 1;
 const validAccession = (v: unknown): v is string =>
@@ -206,7 +202,10 @@ async function readJson(
   if (response.status === 429) return reject('SEC_RATE_LIMITED');
   if (response.status === 403) return reject('SEC_ACCESS_DENIED');
   if (response.status === 404) return reject('SEC_NOT_FOUND');
-  if (!response.ok || response.redirected) return reject('SEC_UNEXPECTED_STATUS');
+  // Annual-filing reconciliation depends on a complete document. An apparently
+  // valid subset can omit the conflicting annual fact we specifically check for.
+  if (response.status !== 200 || response.redirected || response.headers.has('Content-Range'))
+    return reject('SEC_UNEXPECTED_STATUS');
   const mediaType = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
   if (mediaType !== 'application/json' || !response.body) return reject('SEC_NOT_JSON');
   const length = response.headers.get('content-length');

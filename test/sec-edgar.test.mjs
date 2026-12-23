@@ -186,3 +186,32 @@ test('dated USD sales retain the original filing and both sources', async () => 
   );
   assert.equal(result.evidence.companyfacts.retrievedAt, '2026-12-18T00:00:01.000Z');
 });
+
+const partial = (value, status = 206) =>
+  Response.json(value, { status, headers: { 'Content-Range': 'bytes 0-99/1000' } });
+
+for (const [name, makeResponse] of [
+  ['partial 206', () => partial(submissions())],
+  ['content-range on status 200', () => partial(submissions(), 200)],
+  ['unexpected 201', () => Response.json(submissions(), { status: 201 })]
+]) {
+  test(name + ' is not a complete SEC submissions document', async () => {
+    const f = setup([makeResponse(), companyfacts()]);
+    await refuse(f.reader.annualRevenue(period), 'SEC_UNEXPECTED_STATUS');
+    assert.deepEqual(f.requests, [inputUrls[0]]);
+  });
+}
+
+test('an incomplete CompanyFacts document cannot supply an annual number', async () => {
+  // An otherwise valid first response does not authorize using an incomplete
+  // CompanyFacts document that could omit conflicting later annual results.
+  const f = setup([submissions(), partial(companyfacts())]);
+  await refuse(f.reader.annualRevenue(period), 'SEC_UNEXPECTED_STATUS');
+  assert.deepEqual(f.requests, inputUrls);
+});
+
+test('invalid zero-year requests never reach SEC and cannot turn into a missing filing result', async () => {
+  const f = setup();
+  await refuse(f.reader.annualRevenue({ ...period, periodEnd: '0000-01-01' }), 'SEC_INVALID_PERIOD_END');
+  assert.deepEqual(f.requests, []);
+});
