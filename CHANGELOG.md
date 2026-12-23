@@ -1,5 +1,12 @@
 # Changes
 
+## 1.5.1
+
+- Reject partial or redirected reference-data responses and cancel late HiThink response bodies before reading them. The central-bank FX channel check cannot report agreement from an incomplete response. ([#82](https://github.com/hpoenixf/fundlix-data/pull/82), [#83](https://github.com/hpoenixf/fundlix-data/pull/83), [#84](https://github.com/hpoenixf/fundlix-data/pull/84))
+- Reject malformed CPI-U month identities and contradictory FRED units, vintage or observation bounds instead of reporting a value or a verified gap. ([#85](https://github.com/hpoenixf/fundlix-data/pull/85), [#86](https://github.com/hpoenixf/fundlix-data/pull/86))
+- Reject impossible SOFR publication claims before the next New York calendar day, and date-only disclosures whose claimed retrieval precedes the earliest possible civil day. ([#87](https://github.com/hpoenixf/fundlix-data/pull/87), [#88](https://github.com/hpoenixf/fundlix-data/pull/88))
+- Regression coverage is offline and uses synthetic responses or records. No new live vendor coverage or independent Codex, AGY or OpenCode acceptance is claimed; #43 remains open.
+
 ## 1.5.0
 
 - Extend the offline source catalog with CPI-U, the EUR/USD channel check, the FRED Treasury-yield vintage and SEC annual-revenue routes. Discovery reads neither keys nor contact variables and makes no provider requests. The underlying data readers and entitlement requirements remain unchanged.
