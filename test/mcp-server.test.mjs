@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { PassThrough } from 'node:stream';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import manifest from '../package.json' with { type: 'json' };
@@ -527,20 +528,28 @@ test('explicit public SOFR registration calls only the injected reader and retai
       currency: null,
       basis: 'effective-day',
       revision: '1',
-      query: { metric: 'rates.sofr' }
+      query: { metric: 'rates.sofr' },
+      exampleQuery: { metric: 'rates.sofr', on: '2025-01-02' }
     });
+    const described = await request(5, 'tools/call', {
+      name: 'describe_data', arguments: { id: dataset.id }
+    });
+    const guide = readFileSync(new URL('../MCP.md', import.meta.url), 'utf8');
+    const sample = guide.match(/### First public SOFR observation[\s\S]*?```json\n([\s\S]*?)\n```/);
+    assert.ok(sample, 'MCP guide has copyable query_data arguments');
+    const args = JSON.parse(sample[1]);
+    assert.deepEqual(args, { dataset: dataset.id, query: dataset.series[0].exampleQuery });
+    assert.deepEqual(described.result.structuredContent.series[0].exampleQuery, args.query);
+    assert.equal(calledOn, undefined, 'listing or describing a public example does not call the provider');
     const result = await request(3, 'tools/call', {
       name: 'query_data',
-      arguments: {
-        dataset: 'reference-rates.sofr',
-        query: { metric: 'rates.sofr', on: '2028-03-01', knownBy: null }
-      }
+      arguments: args
     });
     const row = result.result.structuredContent;
-    assert.equal(calledOn, '2028-03-01');
+    assert.equal(calledOn, '2025-01-02');
     assert.equal(row.status, 'available');
     assert.equal(row.observation.value, '4.58');
-    assert.equal(row.observation.observedOn, '2028-03-01');
+    assert.equal(row.observation.observedOn, calledOn);
     assert.equal(row.observation.disclosedOn, null);
     assert.equal(row.observation.source.provider, 'NY Fed');
     assert.equal(row.observation.source.identityEvidence, 'verified-response');
