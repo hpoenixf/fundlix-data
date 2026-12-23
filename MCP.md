@@ -11,7 +11,7 @@ To reproduce the 1.5.0 MCP behavior below, install with `npm install --save-exac
 }
 ```
 
-The host should install `@fundlix/data` first and invoke the installed `fundlix-data-mcp` executable. The existing `fundlix-data` CLI can also start it with `fundlix-data --mcp-server`. No key or environment variable is required. The server advertises only read-only tools. For negotiated MCP 2025-03-26, all three descriptors explicitly set `readOnlyHint: true`. Catalog and descriptor reads have `openWorldHint: false`; `query_data` is also closed by default but advertises `openWorldHint: true` when public SOFR is explicitly enabled. These are descriptive [MCP tool annotations](https://blog.modelcontextprotocol.io/posts/2026-03-16-tool-annotations/), not authorization or a client approval override. Older 2024-11-05 clients keep the original descriptor shape.
+The host should install `@fundlix/data` first and invoke the installed `fundlix-data-mcp` executable. The existing `fundlix-data` CLI can also start it with `fundlix-data --mcp-server`. No key or environment variable is required. The server advertises only read-only tools. For negotiated MCP 2025-03-26, all three descriptors explicitly set `readOnlyHint: true`. Catalog and descriptor reads have `openWorldHint: false`; `query_data` is also closed by default but advertises `openWorldHint: true` when SOFR or CPI-U is explicitly enabled. These are descriptive [MCP tool annotations](https://blog.modelcontextprotocol.io/posts/2026-03-16-tool-annotations/), not authorization or a client approval override. Older 2024-11-05 clients keep the original descriptor shape.
 
 In a `tools/call` request, clients may attach an optional MCP `params._meta` object, such as a progress token. The server ignores it; it does not stream progress or widen the validated tool arguments. Do not place protocol metadata inside `params.arguments`.
 
@@ -29,9 +29,13 @@ The public `reference-rates.sofr` dataset is hidden by default. Enable it explic
 
 The query has the shape `{ "fund": { "market": "SSE", "code": "510300", "shareClass": null }, "metric": "unit-nav", "on": "2028-02-29", "knownBy": null }`. Supported metrics are `unit-nav`, `cumulative-nav`, `adjusted-nav`, `close` and `holding-weight`. History uses an inclusive `from` date and is limited to 366 calendar days. Use the returned opaque `nextCursor` to fetch the next page of the same dataset, normalized query, date range and evidence. You may change the page size. If you change the query or its results, or a cursor from an older server no longer works, `INVALID_CURSOR` means to discard the old partial result and start again from the first page. A history page preserves missing dates and includes the full-series `latestAvailable` summary.
 
-Every result retains the selected observation's original date, publication date, retrieval time, basis, unit, currency, value, provider, source reference and identity evidence. Values are decimal strings. A known-by cutoff hides an observation published later or with unknown publication date. The server does not carry values across gaps, mix fund identities or substitute metrics.
+Every fund-observation result retains the selected observation's original date, publication date, retrieval time, basis, unit, currency, value, provider, source reference and identity evidence. Values are decimal strings. A known-by cutoff hides an observation published later or with unknown publication date. The server does not carry values across gaps, mix fund identities or substitute metrics.
 
-Errors are returned as MCP tool errors with stable messages such as `LOCAL_OBSERVATIONS_REQUIRED`, `UNKNOWN_DATASET`, `INVALID_CURSOR`, or the underlying Fundlix validation code. There is no live provider access by default; the explicit public SOFR option is the sole exception. Existing CLI commands and library functions keep their separate authorization and network behavior.
+Errors are returned as MCP tool errors with stable messages such as `LOCAL_OBSERVATIONS_REQUIRED`, `UNKNOWN_DATASET`, `INVALID_CURSOR`, or the underlying Fundlix validation code. There is no live provider access by default; the explicitly enabled SOFR and CPI-U options are the only exceptions. Existing CLI commands and library functions keep their separate authorization and network behavior.
+
+### Public CPI-U
+
+Use `fundlix-data-mcp --public-cpi-u` (or `fundlix-data --mcp-server --public-cpi-u`) to opt into the official BLS exact-month reader. It does not enable SOFR or any other provider. Query dataset `reference-statistics.cpi-u` with `{"metric":"statistics.cpi-u","month":"2026-01"}`. The observation is a monthly, unadjusted CPI-U index level (1982–84 = 100), not an inflation rate, publication timestamp or historical vintage. The current public rolling window may omit a month; omitted months are not zero. No API key is required.
 
 ### Historical SOFR
 

@@ -16,6 +16,8 @@ Version 1.3.0 adds Node 25.9 support, optional Alpaca IEX daily bars and a separ
 
 Version 1.2.0 introduced the `fundlix-data-mcp` stdio server. It exposes discovery, descriptions, the synthetic offline example and caller-supplied local observations. It makes no network requests by default and has no MCP SDK runtime dependency. An explicit `--public-sofr` flag enables only the public New York Fed SOFR series. See the [MCP setup and tool contract](MCP.md).
 
+For AI clients, the separate `--public-cpi-u` flag enables only the BLS CPI-U monthly index; it can be combined with `--public-sofr` or used alone. Default MCP remains offline. See [MCP setup](MCP.md#public-cpi-u).
+
 In your project, install the current stable release from npm. `--save-exact` records the resolved version in your dependencies.
 
 ```sh

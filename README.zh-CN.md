@@ -16,6 +16,8 @@
 
 1.2.0 新增 `fundlix-data-mcp` stdio 服务，支持数据发现、描述、离线合成样例和调用方传入的本地观察记录。默认不发起网络请求，也不依赖 MCP SDK 运行时。显式传入 `--public-sofr` 后才会开放纽约联储公开 SOFR 查询。使用方式和工具契约见 [MCP 指南](MCP.md)。
 
+AI 客户端可独立启用 `--public-cpi-u`，仅查询美国劳工统计局 CPI-U 月度指数；可单独使用，也可与 `--public-sofr` 组合。MCP 默认仍不联网。详见 [MCP 指南](MCP.md#public-cpi-u)。
+
 在项目中安装 npm 上的最新稳定版。`--save-exact` 会把实际安装的版本记入项目依赖。
 
 ```sh
