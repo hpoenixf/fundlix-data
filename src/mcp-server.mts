@@ -403,7 +403,9 @@ async function callTool(raw: unknown, context: ServerContext) {
   const args = inputFields(raw, ['name', 'arguments', '_meta'], ['name']);
   if (Object.hasOwn(args, '_meta')) inputObject(args._meta);
   if (typeof args.name !== 'string') return fail('INVALID_TOOL');
-  const toolArgs = args.arguments ?? {};
+  // Only omission means no arguments. Explicit JSON null violates the MCP
+  // object contract and must not become a successful catalog read.
+  const toolArgs = Object.hasOwn(args, 'arguments') ? inputObject(args.arguments) : {};
   switch (args.name) {
     case 'list_data': {
       const input = inputFields(toolArgs, ['limit', 'cursor']);
