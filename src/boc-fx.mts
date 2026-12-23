@@ -23,7 +23,8 @@ type FxResult = {
 
 export async function readBankOfCanadaUsdCad(
   date: string,
-  fetchImpl: FetchRead = fetch
+  fetchImpl: FetchRead = fetch,
+  signal?: AbortSignal
 ): Promise<FxResult> {
   if (!fundDay(date)) throw new FundDataError('FUND_DATA_INVALID_DATE');
   const url =
@@ -49,7 +50,9 @@ export async function readBankOfCanadaUsdCad(
     value,
     retrievedAt: read ? new Date().toISOString() : null
   });
-  const deadline = AbortSignal.timeout(12000);
+  const timeout = AbortSignal.timeout(12000);
+  const deadline = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  if (deadline.aborted) return result('unavailable');
   try {
     const response = await fetchImpl(url, {
       method: 'GET',

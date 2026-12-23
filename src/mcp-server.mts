@@ -7,6 +7,7 @@ import { FundQueryDateError, fundHistoryMetrics, fundObservation, selectFundHist
 import { selectSofrAsOf } from './sofr-history.mts';
 import { readSofr } from './us-rates.mts';
 import { readCpiU } from './us-cpi.mts';
+import { readBankOfCanadaUsdCad } from './boc-fx.mts';
 import { fundDay } from './fund-observation.mts';
 
 const packageVersion: string = JSON.parse(
@@ -177,6 +178,21 @@ const cpiDescriptor = {
   }]
 };
 
+const fxId = 'reference-fx.usd-cad';
+const fxMetric = 'fx.usd-cad';
+const fxDescriptor = {
+  id: fxId, title: 'USD/CAD daily reference rate (Bank of Canada)',
+  description: 'Canadian dollars per 1 US dollar, indicative daily average, not a tradable or intraday quote. Requires --public-boc-fx.',
+  provider: 'Bank of Canada', metrics: [fxMetric],
+  fields: ['requestedOn', 'observedOn', 'value', 'baseCurrency', 'quoteCurrency', 'unit', 'source', 'retrievedAt', 'status'],
+  queryFields: ['metric', 'on'], supportsHistory: false, historyMetrics: [],
+  series: [{
+    metric: fxMetric, subject: 'FXUSDCAD', title: 'Canadian dollars per US dollar',
+    unit: 'CAD per 1 USD', currency: 'CAD', basis: 'indicative-daily-average', revision: '1',
+    query: { metric: fxMetric }, exampleQuery: { metric: fxMetric, on: '2025-10-01' }
+  }]
+};
+
 const toolDefinitions = [
   {
     name: 'list_data',
@@ -253,6 +269,10 @@ const toolDefinitions = [
               },
               required: ['metric', 'month'],
               additionalProperties: false
+            },
+            {
+              properties: { metric: { const: fxMetric }, on: { type: 'string', format: 'date' } },
+              required: ['metric', 'on'], additionalProperties: false
             }
           ]
         },
@@ -275,6 +295,7 @@ type ServerContext = {
   readSofrImpl: typeof readSofr;
   publicSofr: boolean;
   readCpiUImpl: typeof readCpiU;
+  readBocFxImpl: (on: string, signal: AbortSignal) => ReturnType<typeof readBankOfCanadaUsdCad>;
 };
 
 type JsonRpcRequest = {
@@ -425,6 +446,19 @@ async function queryTool(raw: unknown, context: ServerContext, beginPublicRead: 
       observation: result.status === 'available' ? result : null
     };
   }
+  if (selected.id === fxId) {
+    if (args.from !== undefined || args.cursor !== undefined || args.limit !== undefined || args.observations !== undefined)
+      return fail('UNSUPPORTED_QUERY_OPTIONS');
+    const request = inputFields(query, ['metric', 'on'], ['metric', 'on']);
+    if (request.metric !== fxMetric || typeof request.on !== 'string' || !fundDay(request.on))
+      return fail('INVALID_QUERY');
+    const result = await context.readBocFxImpl(request.on, beginPublicRead());
+    return {
+      schemaVersion: 'fundlix-reference-fx-observation@1', query: { metric: fxMetric, on: request.on },
+      status: result.status, observation: result.status === 'available' ? result : null,
+      source: result.source, retrievedAt: result.retrievedAt
+    };
+  }
   const suppliedRows = selected.id === dataIds[0] ? sample.observations : args.observations;
   if (!Array.isArray(suppliedRows)) return fail('LOCAL_OBSERVATIONS_REQUIRED');
   const rows = selected.id === dataIds[0] ? suppliedRows : callerRows(suppliedRows);
@@ -506,6 +540,8 @@ export function startMcpServer(
   options: {
     publicSofr?: boolean;
     publicCpiU?: boolean;
+    publicBocFx?: boolean;
+    readBocFxImpl?: ServerContext['readBocFxImpl'];
     readCpiUImpl?: typeof readCpiU;
     readSofrImpl?: typeof readSofr;
     input?: NodeJS.ReadableStream;
@@ -514,8 +550,10 @@ export function startMcpServer(
 ) {
   const publicSofr = options.publicSofr ?? false;
   const publicCpiU = options.publicCpiU ?? false;
+  const publicBocFx = options.publicBocFx ?? false;
   const context: ServerContext = {
-    descriptors: [...fundDescriptor, ...(publicSofr ? [sofrDescriptor] : []), ...(publicCpiU ? [cpiDescriptor] : [])],
+    descriptors: [...fundDescriptor, ...(publicSofr ? [sofrDescriptor] : []), ...(publicCpiU ? [cpiDescriptor] : []), ...(publicBocFx ? [fxDescriptor] : [])],
+    readBocFxImpl: options.readBocFxImpl ?? ((on, signal) => readBankOfCanadaUsdCad(on, fetch, signal)),
     readCpiUImpl: options.readCpiUImpl ?? readCpiU,
     readSofrImpl: options.readSofrImpl ?? readSofr,
     publicSofr
@@ -593,6 +631,7 @@ export function startMcpServer(
           const tools = structuredClone(toolDefinitions);
           if (publicSofr) tools[2].description += ' SOFR takes an effective date (on), not a fund identity.';
           if (publicCpiU) tools[2].description += ' CPI-U takes a calendar month (YYYY-MM), not a fund identity.';
+          if (publicBocFx) tools[2].description += ' USD/CAD takes an exact observation date (on), not a fund identity.';
           const queryToolSchema = tools[2].inputSchema as { properties: Record<string, unknown> };
           (queryToolSchema.properties.dataset as { enum: string[] }).enum = context.descriptors.map(
             (entry) => entry.id as string
@@ -602,7 +641,7 @@ export function startMcpServer(
             (entry) => entry.id as string
           );
           const query = queryToolSchema.properties.query as { oneOf: unknown[] };
-          query.oneOf = query.oneOf.filter((_, index) => index === 0 || (index === 1 && publicSofr) || (index === 2 && publicCpiU));
+          query.oneOf = query.oneOf.filter((_, index) => index === 0 || (index === 1 && publicSofr) || (index === 2 && publicCpiU) || (index === 3 && publicBocFx));
           // Read-only and external-reach hints are protocol metadata, not a
           // permission grant. Each public opt-in reaches only its declared official provider.
           // Keep the pre-annotation protocol’s descriptor shape unchanged.
@@ -612,7 +651,7 @@ export function startMcpServer(
                   ...tool,
                   annotations: {
                     readOnlyHint: true,
-                    openWorldHint: tool.name === 'query_data' && (publicSofr || publicCpiU)
+                    openWorldHint: tool.name === 'query_data' && (publicSofr || publicCpiU || publicBocFx)
                   }
                 }))
               : tools
