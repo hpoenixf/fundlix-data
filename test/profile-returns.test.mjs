@@ -87,3 +87,35 @@ test('manager identity samples from #8 keep the two feeders separate from the li
     'missing'
   );
 });
+
+test('name lookup cannot hide conflicting latest disclosures for the same fund', () => {
+  const renamed = {
+    ...profile,
+    name: 'Revised display name',
+    revision: 'conflicting-name',
+    annualPercent: { ...profile.annualPercent, management: 0.9 }
+  };
+  assert.equal(read(profile, renamed).status, 'ambiguous');
+  for (const order of [[profile, renamed], [renamed, profile]]) {
+    for (const name of [profile.name, renamed.name]) {
+      const result = selectFundProfile({ name, on: query.on, knownBy }, order);
+      assert.equal(result.status, 'ambiguous');
+      assert.equal(result.profile, null);
+      assert.deepEqual(new Set(result.candidates.map((version) => version.name)),
+        new Set([profile.name, renamed.name]));
+    }
+  }
+  assert.equal(selectFundProfile({ name: 'unrelated', on: query.on, knownBy },
+    [profile, renamed]).status, 'missing');
+});
+
+test('a uniquely newer renamed profile supersedes the older display name', () => {
+  const renamed = { ...profile, name: 'New name', effectiveOn: '2025-12-01',
+    disclosedOn: '2025-12-01', revision: 'rename-v2' };
+  assert.equal(selectFundProfile({ name: profile.name, on: query.on, knownBy },
+    [profile, renamed]).status, 'missing');
+  assert.deepEqual(selectFundProfile({ name: renamed.name, on: query.on, knownBy },
+    [profile, renamed]).profile, renamed);
+  assert.deepEqual(selectFundProfile({ name: profile.name, on: '2025-11-30', knownBy },
+    [profile, renamed]).profile, profile);
+});
