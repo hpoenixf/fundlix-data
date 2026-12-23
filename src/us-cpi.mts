@@ -1,21 +1,25 @@
 import { FundDataError } from './errors.mts';
 import { object } from './input.mts';
 import { fundDay, decimalPattern } from './fund-observation.mts';
-import { referenceGet, failure, type ReferenceOptions } from './reference-http.mts';
+import { referencePostQuery, failure, type ReferenceOptions } from './reference-http.mts';
 
-// The public v1 GET returns a rolling window. Its first row can be a different year.
+const series = 'CUUR0000SA0';
 export async function readCpiU(month: string, options: ReferenceOptions = {}) {
   if (typeof month !== 'string' || !fundDay(month + '-01'))
     throw new FundDataError('FUND_DATA_INVALID_DATE');
-  const url = new URL('https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0');
-  const result = await referenceGet(url, options, (body) => {
+  // BLS v1's single-series GET only serves three recent years. A bounded
+  // one-year read uses the official JSON query signature and needs no key.
+  const url = new URL('https://api.bls.gov/publicAPI/v1/timeseries/data/');
+  const year = month.slice(0, 4);
+  const query = { seriesid: [series], startyear: year, endyear: year };
+  const result = await referencePostQuery(url, options, query, (body) => {
     if (body.status !== 'REQUEST_SUCCEEDED') return failure('unavailable');
     const list = object(body.Results) && body.Results.series;
     if (
       !Array.isArray(list) ||
       list.length !== 1 ||
       !object(list[0]) ||
-      list[0].seriesID !== 'CUUR0000SA0' ||
+      list[0].seriesID !== series ||
       !Array.isArray(list[0].data)
     )
       return failure('invalid-response');
@@ -24,15 +28,14 @@ export async function readCpiU(month: string, options: ReferenceOptions = {}) {
       !rows.every(
         (row) =>
           object(row) &&
-          typeof row.year === 'string' &&
-          fundDay(row.year + '-01-01') &&
+          row.year === year &&
           typeof row.period === 'string' &&
           /^M(?:0[1-9]|1[0-3])$/.test(row.period)
       )
     )
       return failure('invalid-response');
     const matches = rows.filter(
-      (row) => row.year === month.slice(0, 4) && row.period === 'M' + month.slice(5)
+      (row) => row.period === 'M' + month.slice(5)
     );
     if (!matches.length) return failure('missing');
     const value = matches[0].value;
@@ -46,7 +49,7 @@ export async function readCpiU(month: string, options: ReferenceOptions = {}) {
     return { status: 'available', value };
   });
   return {
-    series: 'CUUR0000SA0',
+    series,
     source: url.href,
     frequency: 'monthly',
     unit: 'index (1982-84=100)',
