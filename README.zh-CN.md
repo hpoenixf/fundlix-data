@@ -1,10 +1,30 @@
 # Fundlix Data · 独立数据包
 
-[English](README.md) · [变更记录](CHANGELOG.md) · [参与贡献](https://github.com/hpoenixf/fundlix-data/blob/main/CONTRIBUTING.md)
+[English](README.md) · [接入数据源](CONNECT.zh-CN.md) · [MCP 指南](MCP.md) · [变更记录](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md)
 
-[新手接入指南 · 去哪里找 Key · 复制给 Codex 的 Prompt](CONNECT.zh-CN.md)
+**查一条金融数据，数值、日期、单位和来源一起拿到，不把收盘价当单位净值。**
 
-面向研究的只读数据接口。把数值、指标、来源和日期一并保存：单位净值、累计净值、复权净值和场内收盘价不是一回事。无 Fundlix Runtime、界面、账户、PostgreSQL 或模型依赖。安装后直接运行离线样例，无需申请密钥。
+空目录中用受支持的 Node.js 和 npm 运行。首次安装用 npm；样例离线，不用 Key、模型或数据库。
+
+```sh
+npm exec --yes --ignore-scripts --package=@fundlix/data@1.6.3 -- fundlix-data
+```
+
+实际 JSON 节选：
+
+```text
+"metric": "unit-nav",
+"value": "1.2345",
+"observedOn": "2028-02-29",
+"reference": "synthetic:unit-nav"
+```
+
+这是合成单位净值，不是实盘行情。
+
+<details>
+<summary>版本、兼容范围与项目内安装</summary>
+
+1.6.3 支持 Node 22.23.2–22.x、24.12.0–24.x、25.9.0–25.x 和 26.15.1–26.x。无需 Fundlix Runtime、界面或账户。
 
 1.6.2 的 [MCP 样例目录](MCP.md)会直接给出可离线执行的带日期查询。[Alpaca 历史日线查询](CONNECT.zh-CN.md#130--alpaca-basic-历史日线)失败时，也能分清是本地没有可用凭据，还是供应商拒绝了请求。
 
@@ -27,15 +47,17 @@ npm install --save-exact --ignore-scripts @fundlix/data@latest
 ./node_modules/.bin/fundlix-data
 ```
 
-要复现固定版本，改用 `npm install --save-exact --ignore-scripts @fundlix/data@1.6.3`。安装需要访问 npm，演示不联网。若 1.6.3 尚未发布，请构建当前源码并安装本地 tarball。
+要复现固定版本，改用 `npm install --save-exact --ignore-scripts @fundlix/data@1.6.3`。安装需要访问 npm，演示不联网。试未发布的源码分支时，请构建并安装本地 tarball。
 
 样例查到的是 2028-02-29 的**合成单位净值 `1.2345`**。请同时核对指标、观察日期和来源：同一份样例中的收盘价不能当作单位净值。这个命令没有访问行情供应商，也没有验证你的商业数据授权。
 
 想从问题出发生成研究报告，用 [Fundlix](https://github.com/hpoenixf/fundlix/blob/main/README.zh-CN.md)；想评已保存的回答，用 [Fundlix Eval](https://github.com/hpoenixf/fundlix-eval/blob/main/README.zh-CN.md)；想核对代码改动的验收证据，用 [Agent 工程工具箱](https://github.com/hpoenixf/agent-engineering-suite/blob/main/README.zh-CN.md)。只查数据不用装另外三个。
 
+</details>
+
 ## 查美国利率、CPI 和美股收盘价（1.1）
 
-安装后直接运行。SOFR 和 CPI-U 免 Key。其余命令由宿主按需注入 `FRED_API_KEY`、`TWELVE_DATA_API_KEY`，双源核对还需要 `ALPHA_VANTAGE_API_KEY`。请将行情示例日期换成最近 100 个交易日内已经收盘的一天。
+在项目里按上方说明安装后运行；首屏的一次性命令不会把包留在项目中。SOFR 和 CPI-U 免 Key。其余命令由宿主按需注入 `FRED_API_KEY`、`TWELVE_DATA_API_KEY`，双源核对还需要 `ALPHA_VANTAGE_API_KEY`。请将行情示例日期换成最近 100 个交易日内已经收盘的一天。
 
 ```sh
 npx fundlix-data sofr --on 2025-01-02
