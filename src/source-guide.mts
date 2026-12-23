@@ -96,6 +96,17 @@ export const routes = [
     variables: [],
     official: 'https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/',
     next: 'fundlix-data boc-usd-cad --on 2025-01-02'
+  },
+  {
+    id: 'alpaca-iex-close',
+    questions: ['Alpaca IEX historical close', 'Alpaca IEX 历史收盘价'],
+    entry: 'standalone',
+    metric: 'us-historical-iex-unadjusted-close-usd',
+    accountRequired: true,
+    permission: 'alpaca-iex-market-data',
+    variables: ['APCA_API_KEY_ID', 'APCA_API_SECRET_KEY'],
+    official: 'https://docs.alpaca.markets/us/docs/about-market-data-api',
+    next: 'fundlix-data us-close --live alpaca IVV 2025-06-12'
   }
 ] as const;
 const normalize = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();

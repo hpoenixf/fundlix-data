@@ -143,6 +143,9 @@ This product uses the FRED® API but is not endorsed or certified by the Federal
 | 同花顺场外基金单位净值 | standalone | https://fuyao.aicubes.cn/admin/ | HITHINK_FINANCE_API_KEY |
 | Wind 未复权收盘价 | fundlix-host | https://aifinmarket.wind.com.cn/#/user/overview | WIND_API_KEY |
 | 加拿大央行美元兑加元 | standalone | https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/ | — |
+| Alpaca IEX 历史收盘价 | standalone | https://docs.alpaca.markets/us/docs/about-market-data-api | APCA_API_KEY_ID, APCA_API_SECRET_KEY |
+
+用当前源码构建的包运行 `./node_modules/.bin/fundlix-data route alpaca-iex-close`，可离线查看 IEX 美元未复权收盘价的入口。它只代表一个交易场所，不是美国全市场报价。查入口不需要凭据，另行查询历史行情才需要已有授权的两项凭据。npm 1.6.0 尚无这条导航，请直接使用上面的 Alpaca 历史日线命令。
 
 使用固定版本 1.6.0，可离线运行 `./node_modules/.bin/fundlix-data route sofr`、`./node_modules/.bin/fundlix-data route cpi-u`、`./node_modules/.bin/fundlix-data route check-eur-usd`、`./node_modules/.bin/fundlix-data route fred-dgs10` 或 `./node_modules/.bin/fundlix-data route sec-edgar`。若 1.6.0 尚未发布，请构建当前源码并安装本地 tarball。旧版 1.4.1 的 route 目录对这些新增入口返回 `unsupported`，但直接查询命令已存在（见 `--help`）。对于 standalone 入口，返回的 `next` 是命令模板。将开头的可执行文件名替换为 `./node_modules/.bin/fundlix-data`，直接使用当前项目已安装的版本，无需全局安装或查找时再次下载。只有另行执行数据查询才会联网；Wind 的宿主链接是阅读材料，不是独立 CLI 命令。美国 CPI-U 是未经季调的月度指数（1982–84 = 100），不是通胀百分比；超出公开数据窗口的月份可能缺失。汇率单位是每欧元兑多少美元。欧洲央行和德国央行分发的是**同一个定盘值**，比对一致只能说明两个渠道相符，不是两份独立报价。
 
