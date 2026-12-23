@@ -62,6 +62,10 @@ export async function readBankOfCanadaUsdCad(
       void response.body?.cancel().catch(() => {});
       return result('unavailable');
     }
+    if (response.redirected || response.headers.has('Content-Range')) {
+      void response.body?.cancel().catch(() => {});
+      return result('unavailable');
+    }
     if (response.status !== 200 || !response.body) {
       await response.body?.cancel();
       return result(response.status === 429 ? 'rate-limited' : 'unavailable');

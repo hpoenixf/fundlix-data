@@ -110,3 +110,29 @@ test('a Bank of Canada body finishing after the deadline cannot be published as 
   assert.equal(result.observedOn, null);
   assert.equal(result.retrievedAt, null);
 });
+
+for (const mode of ['range', 'redirect']) {
+  test('Bank of Canada ' + mode + ' response is not an available rate', async () => {
+    let consumed = false, disposed = false;
+    const malformed = new Response(new ReadableStream({
+      pull(stream) {
+        consumed = true;
+        stream.enqueue(new TextEncoder().encode(JSON.stringify({ observations: [
+          { d: date, FXUSDCAD: { v: '1.2300' } }
+        ] })));
+        stream.close();
+      },
+      cancel() { disposed = true; }
+    }, { highWaterMark: 0 }), { headers: {
+      'content-type': 'application/json',
+      ...(mode === 'range' ? { 'Content-Range': 'bytes 0-10/1000' } : {})
+    } });
+    if (mode === 'redirect') Object.defineProperty(malformed, 'redirected', { value: true });
+    const result = await read(date, async () => malformed);
+    assert.equal(result.status, 'unavailable');
+    assert.equal(result.value, null);
+    assert.equal(result.retrievedAt, null);
+    assert.equal(consumed, false);
+    assert.equal(disposed, true);
+  });
+}
