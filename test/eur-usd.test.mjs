@@ -43,3 +43,48 @@ test('wrong day, series, duplicate rows, missing, oversized or throttled sources
   assert.equal((await check(date, fake(ecb.replace('SP00', 'SP01'), bank))).status, 'incomplete');
   await assert.rejects(check('2026-02-30', fake(ecb, bank)), /INVALID_DATE/);
 });
+
+test('a late ECB or Bundesbank channel cannot corroborate a fixing after its deadline', async (t) => {
+  const deadlines = [new AbortController(), new AbortController()];
+  let created = 0;
+  t.mock.method(AbortSignal, 'timeout', () => deadlines[created++].signal);
+  let consumed = false, disposed = false;
+  const x = await check(date, async (url) => {
+    if (!url.startsWith('https://data-api.ecb.europa.eu/')) return new Response(bank);
+    deadlines[0].abort();
+    return new Response(new ReadableStream({
+      pull(stream) {
+        consumed = true;
+        stream.enqueue(new TextEncoder().encode(ecb));
+        stream.close();
+      },
+      cancel() { disposed = true; }
+    }, { highWaterMark: 0 }));
+  });
+  assert.equal(x.status, 'incomplete');
+  assert.equal(x.sources[0].status, 'unavailable');
+  assert.equal(x.sources[0].value, null);
+  assert.equal(x.sources[1].value, '1.2345');
+  assert.equal(consumed, false);
+  assert.equal(disposed, true);
+});
+
+test('a second FX channel finishing its body after deadline cannot produce a match', async (t) => {
+  const deadlines = [new AbortController(), new AbortController()];
+  let created = 0;
+  t.mock.method(AbortSignal, 'timeout', () => deadlines[created++].signal);
+  const x = await check(date, async (url) => {
+    if (url.startsWith('https://data-api.ecb.europa.eu/')) return new Response(ecb);
+    return new Response(new ReadableStream({
+      pull(stream) {
+        deadlines[1].abort();
+        stream.enqueue(new TextEncoder().encode(bank));
+        stream.close();
+      }
+    }, { highWaterMark: 0 }));
+  });
+  assert.equal(x.status, 'incomplete');
+  assert.equal(x.sources[1].status, 'unavailable');
+  assert.equal(x.sources[1].observedOn, null);
+  assert.equal(x.sources[0].value, '1.2345');
+});

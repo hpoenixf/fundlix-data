@@ -57,3 +57,56 @@ test('never substitutes a previous rate or accepts malformed, duplicate, wrong-s
     /FUND_DATA_INVALID_DATE/
   );
 });
+
+test('zero-year dates are not valid observation requests and never dispatch', async () => {
+  let calls = 0;
+  await assert.rejects(read('0000-01-01', async () => {
+    calls++;
+    throw Error('unreachable');
+  }), /FUND_DATA_INVALID_DATE/);
+  assert.equal(calls, 0);
+});
+
+test('a late Bank of Canada response cannot become an available rate or provider outcome after its deadline', async (t) => {
+  const row = { d: date, FXUSDCAD: { v: '1.2300' } };
+  for (const status of [200, 429]) {
+    const deadline = new AbortController();
+    const timer = t.mock.method(AbortSignal, 'timeout', () => deadline.signal);
+    let consumed = false, disposed = false;
+    const result = await read(date, async (_url, init) => {
+      assert.equal(init.signal.aborted, false);
+      deadline.abort();
+      return new Response(new ReadableStream({
+        pull(stream) {
+          consumed = true;
+          stream.enqueue(new TextEncoder().encode(JSON.stringify({ observations: [row] })));
+          stream.close();
+        },
+        cancel() { disposed = true; }
+      }, { highWaterMark: 0 }), { status, headers: { 'content-type': 'application/json' } });
+    });
+    timer.mock.restore();
+    assert.equal(result.status, 'unavailable');
+    assert.equal(result.value, null);
+    assert.equal(result.retrievedAt, null);
+    assert.equal(consumed, false);
+    assert.equal(disposed, true);
+  }
+});
+
+test('a Bank of Canada body finishing after the deadline cannot be published as observed', async (t) => {
+  const deadline = new AbortController();
+  t.mock.method(AbortSignal, 'timeout', () => deadline.signal);
+  const result = await read(date, async () => new Response(new ReadableStream({
+    pull(stream) {
+      deadline.abort();
+      stream.enqueue(new TextEncoder().encode(JSON.stringify({ observations: [
+        { d: date, FXUSDCAD: { v: '1.2300' } }
+      ] })));
+      stream.close();
+    }
+  }, { highWaterMark: 0 }), { headers: { 'content-type': 'application/json' } }));
+  assert.equal(result.status, 'unavailable');
+  assert.equal(result.observedOn, null);
+  assert.equal(result.retrievedAt, null);
+});
