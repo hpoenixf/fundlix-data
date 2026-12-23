@@ -87,7 +87,18 @@ try {
       keyId: process.env.APCA_API_KEY_ID,
       secret: process.env.APCA_API_SECRET_KEY
     });
-    console.log(JSON.stringify(result, null, 2));
+    const hints: Partial<Record<string, string>> = {
+      'credentials-required': 'No request was sent. Configure APCA_API_KEY_ID and APCA_API_SECRET_KEY locally.',
+      'provider-forbidden': 'Alpaca refused this request. Check the key pair and its IEX market-data permission.',
+      'historical-only': 'Choose a completed New York calendar day.',
+      'rate-limited': 'Wait for the provider quota to reset.'
+    };
+    const hint = hints['reason' in result ? result.reason : result.status];
+    const report = hint ? {
+      ...result, nextStep: hint,
+      offlineExample: { command: 'fundlix-data --example', description: 'Synthetic fund observations, not an Alpaca quote.' }
+    } : result;
+    console.log(JSON.stringify(report, null, 2));
     if (result.status !== 'available') process.exitCode = 1;
   } else if (
     args[0] === 'us-close' &&
