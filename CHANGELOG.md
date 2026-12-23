@@ -1,5 +1,14 @@
 # Changes
 
+## 1.5.0
+
+- Extend the offline source catalog with CPI-U, the EUR/USD channel check, the FRED Treasury-yield vintage and SEC annual-revenue routes. Discovery reads neither keys nor contact variables and makes no provider requests. The underlying data readers and entitlement requirements remain unchanged.
+- Advertise read-only and external-reach MCP tool hints for the 2025-03-26 protocol; keep the 2024-11-05 descriptor shape. External access is still opt-in for public SOFR only. Reject explicitly supplied non-object tool arguments, while allowing omitted arguments. Hints do not change authorization.
+- Reject observations that arrive after cancellation or a transport deadline; reject incomplete SEC response documents and prevent timed-out SEC body reads from populating the cache. Keep original source states, exact dates and existing error codes. ([#65](https://github.com/hpoenixf/fundlix-data/pull/65), [#66](https://github.com/hpoenixf/fundlix-data/pull/66), [#67](https://github.com/hpoenixf/fundlix-data/pull/67), [#76](https://github.com/hpoenixf/fundlix-data/pull/76))
+- Reject inconsistent explicit publication versus retrieval timestamps and preserve ambiguity between conflicting co-latest fund profiles, even when their names differ. ([#68](https://github.com/hpoenixf/fundlix-data/pull/68), [#70](https://github.com/hpoenixf/fundlix-data/pull/70))
+- Improve bilingual, project-local CLI/MCP onboarding. Add framed, exact-ID MCP regression coverage and cold-installed consumer checks. The repository also includes a standalone synthetic revision-replay example and a newcomer contribution workflow; these repository-only materials are not added to the npm tarball.
+- Evidence: the package pipeline verifies offline fixtures and an installed tarball on the supported Node 22, 24, 25 and 26 lanes. New regression cases do not establish live vendor coverage, independent source agreement, or external adoption. Actual Codex, AGY and OpenCode client acceptance evidence is still pending (#43); same-day Wind/HiThink reconciliation and account-specific entitlements remain unverified.
+
 ## 1.4.1
 
 - Reject zero closing prices in ETF close comparisons. Valid zero observations for other metrics are unchanged ([#47](https://github.com/hpoenixf/fundlix-data/pull/47)).
