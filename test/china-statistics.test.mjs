@@ -95,3 +95,26 @@ test('missing published cell keeps its locator and is not a numeric zero', () =>
   assert.equal(result.yearOnYear.row.table, 'Table 1');
   assert.equal(result.yearOnYear.row.value, null);
 });
+
+test('partial-year numbers cannot become full-year consumption, wage or wage growth', () => {
+  const dates = { year: 2025, disclosedOn: '2025-07-15', retrievedAt: '2026-03-01T00:00:00Z' };
+  const readSpend = (row, knownBy) => readConsumption({ ...row, knownBy }, [row])[0];
+  const readPay = (row, knownBy) => readWage({ ...row, knownBy }, [row]);
+  const annualGrowth = { ...wage, measure: 'real-growth', unit: 'percent', value: null, growthPercent: 0 };
+  for (const [sample, read] of [[spending, readSpend], [wage, readPay], [annualGrowth, readPay]]) {
+    const row = { ...sample, ...dates };
+    for (const disclosedOn of ['2025-07-15', '2025-12-30']) {
+      assert.throws(() => read({ ...row, disclosedOn }, '2026-02-01'), { code: 'FUND_DATA_INVALID_CONTRACT' });
+    }
+    // A date boundary is not a release calendar. Require the source's actual disclosure date.
+    for (const disclosedOn of ['2025-12-31', '2026-01-19']) {
+      const published = { ...row, disclosedOn };
+      assert.equal(read(published, '2025-12-30').status, 'missing');
+      assert.deepEqual(read(published, disclosedOn).row, published);
+    }
+    const blank = { ...row, value: null, ...(sample === annualGrowth ? { growthPercent: null } : {}) };
+    assert.equal(read(blank, dates.disclosedOn).status, 'missing');
+  }
+  const monthly = { ...spending, ...dates, frequency: 'monthly' };
+  assert.deepEqual(readSpend(monthly, dates.disclosedOn).row, monthly);
+});
