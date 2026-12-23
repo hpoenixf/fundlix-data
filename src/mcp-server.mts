@@ -31,6 +31,7 @@ function sampleSeries() {
     const key = identity + '|' + row.metric;
     if (row.status !== 'available' || seen.has(key)) return [];
     seen.add(key);
+    const query = { fund: row.fund, metric: row.metric };
     return [
       {
         metric: row.metric,
@@ -40,7 +41,8 @@ function sampleSeries() {
         unit: row.unit,
         basis: row.basis,
         currency: row.currency,
-        query: { fund: row.fund, metric: row.metric }
+        query,
+        exampleQuery: { ...query, on: row.observedOn, knownBy: row.disclosedOn }
       }
     ];
   });
