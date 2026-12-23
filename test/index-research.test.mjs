@@ -261,3 +261,13 @@ test('QDII disclosure times are independent of trading sessions and unknown lag 
     null
   );
 });
+
+test('Wind distinguishes an empty quote array from a malformed or missing host payload', () => {
+  const empty = mapWindCloses(windQuery, { ...wind, rows: [] });
+  assert.equal(empty.status, 'missing');
+  assert.ok(empty.observations.length > 0);
+  assert.ok(empty.observations.every((row) => row.status === 'missing' && row.value === null));
+  for (const input of [null, { ...wind, rows: '' }, { ...wind, rows: null }, { ...wind, rows: {} }, { ...wind, rows: [null] }, { ...wind, rows: [false] }]) {
+    assert.throws(() => mapWindCloses(windQuery, input), { code: 'FUND_DATA_INVALID_CONTRACT' });
+  }
+});
