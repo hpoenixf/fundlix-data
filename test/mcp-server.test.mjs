@@ -515,3 +515,46 @@ test('native clients can send tools/call request metadata without loosening tool
     server.child.kill();
   }
 });
+
+test('MCP tool annotations describe actual capabilities without enabling network reads', async () => {
+  for (const publicSofr of [false, true]) {
+    const server = startServer(cli, publicSofr ? ['--public-sofr'] : []);
+    try {
+      const initialized = await server.request(1, 'initialize', {
+        protocolVersion: '2025-03-26',
+        capabilities: {},
+        clientInfo: { name: 'annotation-test', version: '1' }
+      });
+      assert.equal(initialized.result.protocolVersion, '2025-03-26');
+      const { result: { tools } } = await server.request(2, 'tools/list');
+      assert.deepEqual(tools.map(({ name, annotations }) => ({ name, annotations })), [
+        { name: 'list_data', annotations: { readOnlyHint: true, openWorldHint: false } },
+        { name: 'describe_data', annotations: { readOnlyHint: true, openWorldHint: false } },
+        { name: 'query_data', annotations: { readOnlyHint: true, openWorldHint: publicSofr } }
+      ]);
+      assert.equal(
+        tools.find((tool) => tool.name === 'query_data')
+          .inputSchema.properties.dataset.enum.includes('reference-rates.sofr'),
+        publicSofr
+      );
+    } finally {
+      server.child.kill();
+    }
+  }
+});
+
+test('MCP 2024-11-05 clients retain the original tool descriptor shape', async () => {
+  const server = startServer();
+  try {
+    const initialized = await server.request(1, 'initialize', {
+      protocolVersion: '2024-11-05', capabilities: {},
+      clientInfo: { name: 'old-protocol-test', version: '1' }
+    });
+    assert.equal(initialized.result.protocolVersion, '2024-11-05');
+    const { result: { tools } } = await server.request(2, 'tools/list');
+    assert.equal(tools.length, 3);
+    assert.ok(tools.every((tool) => !Object.hasOwn(tool, 'annotations')));
+  } finally {
+    server.child.kill();
+  }
+});

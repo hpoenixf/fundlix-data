@@ -11,7 +11,7 @@ Install with `npm install --save-exact @fundlix/data@1.4.0`. From this checkout,
 }
 ```
 
-The host should install `@fundlix/data` first and invoke the installed `fundlix-data-mcp` executable. The existing `fundlix-data` CLI can also start it with `fundlix-data --mcp-server`. No key or environment variable is required. The server advertises only read-only tools.
+The host should install `@fundlix/data` first and invoke the installed `fundlix-data-mcp` executable. The existing `fundlix-data` CLI can also start it with `fundlix-data --mcp-server`. No key or environment variable is required. The server advertises only read-only tools. For negotiated MCP 2025-03-26, all three descriptors explicitly set `readOnlyHint: true`. Catalog and descriptor reads have `openWorldHint: false`; `query_data` is also closed by default but advertises `openWorldHint: true` when public SOFR is explicitly enabled. These are descriptive [MCP tool annotations](https://blog.modelcontextprotocol.io/posts/2026-03-16-tool-annotations/), not authorization or a client approval override. Older 2024-11-05 clients keep the original descriptor shape.
 
 In a `tools/call` request, clients may attach an optional MCP `params._meta` object, such as a progress token. The server ignores it; it does not stream progress or widen the validated tool arguments. Do not place protocol metadata inside `params.arguments`.
 
@@ -31,7 +31,7 @@ The query has the shape `{ "fund": { "market": "SSE", "code": "510300", "shareCl
 
 Every result retains the selected observation's original date, publication date, retrieval time, basis, unit, currency, value, provider, source reference and identity evidence. Values are decimal strings. A known-by cutoff hides an observation published later or with unknown publication date. The server does not carry values across gaps, mix fund identities or substitute metrics.
 
-Errors are returned as MCP tool errors with stable messages such as `LOCAL_OBSERVATIONS_REQUIRED`, `UNKNOWN_DATASET`, `INVALID_CURSOR`, or the underlying Fundlix validation code. There is no live provider access in this MCP entry point. Existing CLI commands and library functions keep their separate authorization and network behavior.
+Errors are returned as MCP tool errors with stable messages such as `LOCAL_OBSERVATIONS_REQUIRED`, `UNKNOWN_DATASET`, `INVALID_CURSOR`, or the underlying Fundlix validation code. There is no live provider access by default; the explicit public SOFR option is the sole exception. Existing CLI commands and library functions keep their separate authorization and network behavior.
 
 ### Historical SOFR
 
