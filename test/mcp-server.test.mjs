@@ -323,6 +323,49 @@ test('stdio MCP accepts caller supplied local observation rows and pages history
   }
 });
 
+test('history cursors cannot combine different datasets, queries or revised evidence', async () => {
+  const server = startServer();
+  try {
+    const sample = await import('../examples/fund-observations.v1.json', {
+      with: { type: 'json' }
+    });
+    const row = structuredClone(sample.default.observations[0]);
+    const args = {
+      dataset: 'fund-observations.local',
+      query,
+      from: '2028-02-27',
+      limit: 1,
+      observations: [row]
+    };
+    let id = 30;
+    const read = async (arguments_) =>
+      (await server.request(++id, 'tools/call', { name: 'query_data', arguments: arguments_ }))
+        .result;
+    const first = (await read(args)).structuredContent;
+    assert.equal(first.items[0].query.on, '2028-02-27');
+    assert.ok(first.nextCursor);
+    const second = (await read({ ...args, limit: 2, cursor: first.nextCursor })).structuredContent;
+    assert.deepEqual(second.items.map((x) => x.query.on), ['2028-02-28', '2028-02-29']);
+    assert.equal(second.nextCursor, null);
+    for (const altered of [
+      { ...args, dataset: 'fund-observations.sample', observations: undefined },
+      { ...args, from: '2028-02-26' },
+      { ...args, query: { ...query, metric: 'close' } },
+      { ...args, observations: [{ ...row, value: '9.9999' }] },
+      { ...args, query: { ...query, knownBy: '2028-02-29' } }
+    ]) {
+      const bad = await read({ ...altered, cursor: first.nextCursor });
+      assert.equal(bad.isError, true);
+      assert.equal(bad.structuredContent.error, 'INVALID_CURSOR');
+    }
+    const old = await read({ ...args, cursor: 'history:1' });
+    assert.equal(old.isError, true);
+    assert.equal(old.structuredContent.error, 'INVALID_CURSOR');
+  } finally {
+    server.child.kill();
+  }
+});
+
 test('explicit public SOFR registration calls only the injected reader and retains dated provenance', async () => {
   const { startMcpServer } = await import('../src/mcp-server.mts');
   const input = new PassThrough();

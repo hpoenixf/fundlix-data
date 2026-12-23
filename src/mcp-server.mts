@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -379,7 +380,12 @@ async function queryTool(raw: unknown, context: ServerContext) {
   if (typeof args.from !== 'string') return fail('INVALID_RANGE');
   const history = selectFundHistory(query, rows, args.from);
   const limit = boundedLimit(args.limit, 100, 50);
-  const offset = pageOffset(args.cursor, 'history');
+  // Bind continuation to the normalized query and its complete returned history.
+  const fingerprint = createHash('sha256')
+    .update(JSON.stringify([selected.id, history]))
+    .digest('hex');
+  const prefix = 'history-' + fingerprint;
+  const offset = pageOffset(args.cursor, prefix);
   if (offset > history.days.length) return fail('INVALID_CURSOR');
   const items = history.days.slice(offset, offset + limit);
   const nextOffset = offset + items.length;
@@ -389,7 +395,7 @@ async function queryTool(raw: unknown, context: ServerContext) {
     from: history.from,
     items,
     latestAvailable: history.latestAvailable,
-    nextCursor: nextOffset < history.days.length ? `history:${nextOffset}` : null
+    nextCursor: nextOffset < history.days.length ? `${prefix}:${nextOffset}` : null
   };
 }
 
