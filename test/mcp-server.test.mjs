@@ -19,11 +19,50 @@ function startServer(script = cli, args = []) {
     stdio: ['pipe', 'pipe', 'pipe']
   });
   let output = '';
-  child.stdout.setEncoding('utf8');
-  child.stdout.on('data', (chunk) => (output += chunk));
+  let buffered = '';
+  let failure;
+  const pending = new Map();
   const errors = [];
+
+  function fail(error) {
+    failure ??= error;
+    for (const request of pending.values()) {
+      clearTimeout(request.timer);
+      request.reject(failure);
+    }
+    pending.clear();
+  }
+
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => {
+    output += chunk;
+    buffered += chunk;
+    let end;
+    while ((end = buffered.indexOf('\n')) !== -1) {
+      const line = buffered.slice(0, end);
+      buffered = buffered.slice(end + 1);
+      if (!line.trim()) continue;
+      let reply;
+      try {
+        reply = JSON.parse(line);
+      } catch (error) {
+        fail(new Error('Invalid MCP stdout frame', { cause: error }));
+        continue;
+      }
+      const request = pending.get(reply?.id);
+      if (!request) continue;
+      pending.delete(reply.id);
+      clearTimeout(request.timer);
+      request.resolve(reply);
+    }
+  });
   child.stderr.setEncoding('utf8');
   child.stderr.on('data', (chunk) => errors.push(chunk));
+  child.on('error', fail);
+  child.stdin.on('error', fail);
+  child.on('close', (code, signal) => {
+    fail(new Error(`MCP child closed: code=${code} signal=${signal} stderr=${errors.join('')}`));
+  });
   return {
     child,
     get output() {
@@ -32,20 +71,79 @@ function startServer(script = cli, args = []) {
     send(line) {
       child.stdin.write(line + '\n');
     },
-    async request(id, method, params = {}) {
-      const marker = `"id":${JSON.stringify(id)}`;
-      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
-      for (let i = 0; i < 100; i++) {
-        const lines = output.split('\n');
-        const line = lines.find((item) => item.includes(marker));
-        if (line) return JSON.parse(line);
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      throw new Error(`No MCP reply. stderr=${errors.join('')}`);
+    request(id, method, params = {}) {
+      if (failure) return Promise.reject(failure);
+      if (pending.has(id)) return Promise.reject(new Error(`Duplicate pending MCP request ID: ${id}`));
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          pending.delete(id);
+          reject(new Error(`No MCP reply for ID ${id} within 5000ms. stderr=${errors.join('')}`));
+        }, 5000);
+        pending.set(id, { timer, resolve, reject });
+        child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+      });
     },
     errors
   };
 }
+
+test('stdio harness waits for the exact ID and a complete delayed frame', async () => {
+  const script = `
+    process.stdin.once('data', () => {
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: 10, result: 'unrelated' }) + '\\n');
+      setTimeout(() => process.stdout.write('{"jsonrpc":"2.0","id":1,"result":'), 100);
+      setTimeout(() => process.stdout.write('"complete"}\\n'), 650);
+    });
+  `;
+  const server = startServer('-e', [script]);
+  try {
+    const reply = await server.request(1, 'initialize');
+    assert.deepEqual(reply, { jsonrpc: '2.0', id: 1, result: 'complete' });
+  } finally {
+    server.child.kill();
+  }
+});
+
+test('stdio harness does not parse an incomplete matching frame', async () => {
+  const script = `
+    process.stdin.once('data', () => {
+      process.stdout.write('{"jsonrpc":"2.0","id":7,"result":');
+      setTimeout(() => process.stdout.write('"complete"}\\n'), 100);
+    });
+  `;
+  const server = startServer('-e', [script]);
+  try {
+    const reply = await server.request(7, 'initialize');
+    assert.equal(reply.result, 'complete');
+  } finally {
+    server.child.kill();
+  }
+});
+
+test('stdio harness allows a slow complete response within its bounded wait', async () => {
+  const script = `
+    process.stdin.once('data', () => setTimeout(() => {
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: 9, result: 'slow' }) + '\\n');
+    }, 650));
+  `;
+  const server = startServer('-e', [script]);
+  try {
+    const reply = await server.request(9, 'initialize');
+    assert.equal(reply.result, 'slow');
+  } finally {
+    server.child.kill();
+  }
+});
+
+test('stdio harness reports an exiting child instead of timing out', async () => {
+  const script = `process.stdin.once('data', () => { process.stderr.write('fixture exit', () => process.exit(3)); });`;
+  const server = startServer('-e', [script]);
+  try {
+    await assert.rejects(server.request(1, 'initialize'), /MCP child closed.*code=3.*fixture exit/);
+  } finally {
+    server.child.kill();
+  }
+});
 
 test('stdio MCP safely rejects null frames and non-primitive request IDs', async () => {
   const server = startServer();
