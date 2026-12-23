@@ -221,7 +221,7 @@ test('stdio MCP discovers, describes and reads the bundled offline sample', asyn
     });
     assert.deepEqual(
       finalPage.result.structuredContent.items.map((item) => item.id),
-      ['fund-observations.local']
+      ['fund-observations.local', 'reference-rates.sofr']
     );
     const described = await server.request(4, 'tools/call', {
       name: 'describe_data',
@@ -295,7 +295,7 @@ test('each discovered synthetic series has a directly runnable, dated example', 
       return response.result.structuredContent;
     };
     const catalog = await call('list_data', {});
-    assert.deepEqual(catalog.items.map(({ id }) => id), ['fund-observations.sample', 'fund-observations.local']);
+    assert.deepEqual(catalog.items.map(({ id }) => id), ['fund-observations.sample', 'fund-observations.local', 'reference-rates.sofr']);
     const sample = await call('describe_data', { id: catalog.items[0].id });
     assert.deepEqual(catalog.items[0].series, sample.series);
     const expected = new Map([
@@ -702,11 +702,9 @@ test('MCP tool annotations describe actual capabilities without enabling network
         { name: 'describe_data', annotations: { readOnlyHint: true, openWorldHint: false } },
         { name: 'query_data', annotations: { readOnlyHint: true, openWorldHint: publicSofr } }
       ]);
-      assert.equal(
-        tools.find((tool) => tool.name === 'query_data')
-          .inputSchema.properties.dataset.enum.includes('reference-rates.sofr'),
-        publicSofr
-      );
+      const schema = tools.find((tool) => tool.name === 'query_data').inputSchema.properties;
+      assert.ok(schema.dataset.enum.includes('reference-rates.sofr'));
+      assert.equal(schema.query.oneOf.find(x => x.properties.metric.const === 'rates.sofr').required.includes('asOf'), !publicSofr);
     } finally {
       server.child.kill();
     }
@@ -742,7 +740,7 @@ test('omitted MCP arguments are optional; explicit null is not an object', async
       [3, { name: 'list_data', arguments: {} }]
     ]) {
       const { result } = await server.request(id, 'tools/call', params);
-      assert.equal(result.structuredContent.items.length, 2);
+      assert.ok(result.structuredContent.items.some(item => item.id === 'fund-observations.local'));
       assert.equal(result.isError, undefined);
     }
     for (const [id, args] of [[4, null], [5, []], [6, false], [7, ''], [8, 0]]) {
@@ -766,12 +764,14 @@ test('public CPI-U is independently opt-in and dispatches only an explicit month
         await server.request(1, 'initialize', { protocolVersion: '2025-03-26' });
         const found = (await server.request(2, 'tools/call', { name: 'list_data' })).result.structuredContent.items;
         assert.equal(found.some((x) => x.id === 'reference-statistics.cpi-u'), flags.includes('--public-cpi-u'));
-        assert.equal(found.some((x) => x.id === 'reference-rates.sofr'), flags.includes('--public-sofr'));
+        const sofr = found.find(x => x.id === 'reference-rates.sofr');
+        assert.equal(sofr.provider, flags.includes('--public-sofr') ? 'NY Fed' : 'caller-supplied');
+        assert.equal(Object.hasOwn(sofr.series[0].exampleQuery, 'asOf'), !flags.includes('--public-sofr'));
         const tool = (await server.request(3, 'tools/list')).result.tools.find((x) => x.name === 'query_data');
         assert.equal(tool.annotations.openWorldHint, flags.length > 0);
-        assert.equal(tool.inputSchema.properties.query.oneOf.length, 1 + flags.length);
+        assert.equal(tool.inputSchema.properties.query.oneOf.length, 2 + Number(flags.includes('--public-cpi-u')));
         assert.match(tool.description, /[Ff]und datasets.*fund identity/);
-        assert.equal(/SOFR.*effective date/.test(tool.description), flags.includes('--public-sofr'));
+        assert.match(tool.description, /SOFR.*effective date/);
         assert.equal(/CPI-U.*month/.test(tool.description), flags.includes('--public-cpi-u'));
         if (!flags.includes('--public-cpi-u')) {
           const denied = (await server.request(4, 'tools/call', {name:'query_data', arguments:{dataset:'reference-statistics.cpi-u',query:{metric:'statistics.cpi-u',month:'2026-01'}}})).result;

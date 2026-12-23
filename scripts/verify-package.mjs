@@ -210,7 +210,9 @@ try {
   assert.equal(mcpResult.observation.source.identityEvidence, 'synthetic');
   assert.equal(mcpById.get(3).isError, true);
   assert.equal(mcpById.get(3).structuredContent.error, 'INVALID_ARGUMENTS');
-  assert.equal(mcpById.get(4).structuredContent.items.length, 2);
+  assert.deepEqual(mcpById.get(4).structuredContent.items.map(item => item.id), [
+    'fund-observations.sample', 'fund-observations.local', 'reference-rates.sofr'
+  ]);
   assert.equal(mcpById.get(4).isError, undefined);
   const fixture = JSON.parse(invoke('--example').stdout);
   const fixtureFile = join(root, 'input.json');

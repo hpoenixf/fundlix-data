@@ -34,7 +34,7 @@ In a `tools/call` request, clients may attach an optional MCP `params._meta` obj
 | `describe_data` | Required dataset `id` | Fields, metrics, provenance and supported query fields |
 | `query_data` | Required `dataset` and exact `query`; optional `observations`, `from`, `limit`, `cursor` | Exact dated observation or paged calendar-day history |
 
-The default dataset IDs are `fund-observations.sample` and `fund-observations.local`. The sample dataset is bundled synthetic data and cannot be overridden. Its descriptor includes a `series` array derived from available fixture rows, deduplicated by fund identity and metric. Each item includes `metric`, `title`, `subject`, `revision`, `unit`, `basis`, `currency` and a `query` containing fund identity and metric. Its example distinguishes unit NAV, an unadjusted close, a missing date, and a disclosed holding weight. The local dataset requires the caller to pass `observations` explicitly. It accepts at most 256 exact Fundlix observation records. It does not read file paths or execute code. The caller should read and authorize its local file before calling the tool. Because the server cannot independently verify a local source, local rows retain provider and reference fields but their identity evidence is demoted to `request-only`; an explicitly synthetic row remains marked synthetic.
+The default fund dataset IDs are `fund-observations.sample` and `fund-observations.local`. Builds with offline SOFR replay also list `reference-rates.sofr` without a network flag; the default query for that dataset requires an `asOf` cutoff. The sample dataset is bundled synthetic data and cannot be overridden. Its descriptor includes a `series` array derived from available fixture rows, deduplicated by fund identity and metric. Each item includes `metric`, `title`, `subject`, `revision`, `unit`, `basis`, `currency` and a `query` containing fund identity and metric. Its example distinguishes unit NAV, an unadjusted close, a missing date, and a disclosed holding weight. The local dataset requires the caller to pass `observations` explicitly. It accepts at most 256 exact Fundlix observation records. It does not read file paths or execute code. The caller should read and authorize its local file before calling the tool. Because the server cannot independently verify a local source, local rows retain provider and reference fields but their identity evidence is demoted to `request-only`; an explicitly synthetic row remains marked synthetic.
 
 In the bundled sample, `series[].exampleQuery` is a complete query you can pass unchanged to `query_data` with the sample dataset ID. Choose the series by both fund identity and metric: the same fund's close is not its unit NAV. The example uses the row's observation date and, when recorded, its disclosure date as the `knownBy` cutoff. A null cutoff makes no claim about what was known on that date. These are synthetic examples, not current quotes. The existing `series[].query` remains an undated template for your own query. Older installed builds without `exampleQuery` require you to provide `on` and `knownBy` yourself.
 
@@ -46,7 +46,7 @@ For a fund query with an impossible date (for example, February 30), do not retr
 
 Errors are returned as MCP tool errors with stable messages such as `LOCAL_OBSERVATIONS_REQUIRED`, `UNKNOWN_DATASET`, `INVALID_CURSOR`, or the underlying Fundlix validation code. There is no live provider access by default; the explicitly enabled SOFR and CPI-U options are the only exceptions. Existing CLI commands and library functions keep their separate authorization and network behavior.
 
-Builds with [MCP cancellation](https://modelcontextprotocol.io/specification/2025-03-26/basic/utilities/cancellation) honor a client's `notifications/cancelled` for an in-flight public SOFR or CPI-U query. The server aborts that read and does not send a late result. This does not undo a request already sent to the provider, stop another query, or revoke access for the session. Restart without the relevant public flag to disable future reads. The pinned npm 1.6.3 ignores cancellation notifications.
+Builds with [MCP cancellation](https://modelcontextprotocol.io/specification/2025-03-26/basic/utilities/cancellation) honor a client's `notifications/cancelled` for an in-flight public SOFR or CPI-U query. The server aborts that read and does not send a late result. This does not undo a request already sent to the provider, stop another query, or revoke access for the session. Restart without the relevant public flag to disable future network reads. The pinned npm 1.6.3 ignores cancellation notifications.
 
 ### First public SOFR observation
 
@@ -68,9 +68,10 @@ USD/CAD remains available through the [standalone CLI and SDK](README.md); it is
 
 ### Historical SOFR
 
-Enable `--public-sofr` and call `query_data` with dataset `reference-rates.sofr`.
-Add `asOf` and optional `history` inside `query` alongside `metric: "rates.sofr"`
-and `on`. Use the [caller-supplied ledger](API.md#sofr-as-known-at-a-cutoff--截止时点可知的-sofr).
+Call `query_data` with dataset `reference-rates.sofr`. In builds with offline replay
+no public flag is needed: supply `asOf` and optional `history` alongside
+`metric: "rates.sofr"` and `on` in the query. On the pinned npm 1.6.3 the
+same historical operation requires `--public-sofr` for dataset discovery. Use the [caller-supplied ledger](API.md#sofr-as-known-at-a-cutoff--截止时点可知的-sofr).
 A historical request never calls the network. It returns `fundlix-sofr-vintage@1`
 with either the selected observation and its version or a null observation and a
 missing reason. A ledger without a cutoff is invalid. Without either field the

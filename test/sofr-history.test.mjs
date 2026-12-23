@@ -124,10 +124,11 @@ test('require an explicit instant and disambiguate New York DST folds and gaps',
       '2025-11-02T' + hour + ':30:00.000Z'
     );
 });
-test('CLI, SDK and opt-in MCP agree without consulting the latest rate', () => {
+test('CLI, SDK and both MCP modes replay a supplied history without consulting the latest rate', () => {
   const result = select(on, initial, h);
+  const noFetch = 'data:text/javascript,' + encodeURIComponent('globalThis.fetch = () => process.exit(77)');
   const call = (args, input) =>
-    spawnSync(process.execPath, ['src/cli.mts', ...args], { encoding: 'utf8', env: {}, input });
+    spawnSync(process.execPath, ['--import', noFetch, 'src/cli.mts', ...args], { encoding: 'utf8', env: {}, input });
   const command = ['sofr', '--on', on, '--as-of', initial];
   const cli = call([...command, '--history', '-'], JSON.stringify(h));
   assert.equal(cli.status, 0, cli.stderr);
@@ -147,13 +148,21 @@ test('CLI, SDK and opt-in MCP agree without consulting the latest rate', () => {
         query: { on, asOf: initial, history: h, metric: 'rates.sofr' }
       }
     });
-  const mcp = call(['--mcp-server', '--public-sofr'], stream);
-  const response = mcp.stdout
-    .trim()
-    .split('\n')
-    .map((s) => JSON.parse(s))
-    .find((r) => r.id === 2);
-  assert.deepEqual(response.result.structuredContent.observation, result);
+  for (const flags of [[], ['--public-sofr']]) {
+    const query = (id, details) => req(id, 'tools/call', { name: 'query_data',
+      arguments: { dataset: 'reference-rates.sofr', query: { on, metric: 'rates.sofr', ...details } } });
+    const mcp = call(['--mcp-server', ...flags], stream + query(3, { asOf: initial }) +
+      query(4, { history: h }) + (flags.length ? '' : query(5, {})));
+    assert.equal(mcp.status, 0, 'all of these paths must avoid fetch: ' + mcp.stderr);
+    const replies = new Map(mcp.stdout.trim().split('\n').map(line => {
+      const { id, result } = JSON.parse(line);
+      return [id, result.structuredContent];
+    }));
+    assert.deepEqual(replies.get(2).observation, result);
+    assert.equal(replies.get(3).reason, 'history-unavailable');
+    assert.equal(replies.get(4).error, 'INVALID_QUERY');
+    if (!flags.length) assert.equal(replies.get(5).error, 'PUBLIC_SOFR_NOT_ENABLED');
+  }
 });
 
 test('readSofr never falls through to a live request for historical options', async () => {
