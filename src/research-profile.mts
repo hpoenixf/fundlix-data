@@ -21,7 +21,10 @@ export function publication(p: Publication) {
       /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(p.retrievedAt) &&
       fundDay(p.retrievedAt.slice(0, 10)) &&
       Number.isFinite(Date.parse(p.retrievedAt)) &&
-      Number(p.retrievedAt.slice(11, 13)) < 24
+      Number(p.retrievedAt.slice(11, 13)) < 24 &&
+      // A date-only disclosure cannot have been retrieved before the
+      // earliest possible civil start of that date (UTC+14).
+      Date.parse(p.disclosedOn + 'T00:00:00+14:00') <= Date.parse(p.retrievedAt)
   );
 }
 export function sameFund(a: FundIdentity, b: FundIdentity) {

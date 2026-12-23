@@ -52,6 +52,20 @@ test('effective and known dates control fee revisions without backfill or double
   );
 });
 
+test('date-only publication must be possible at the recorded retrieval instant', () => {
+  for (const row of [
+    { disclosedOn: '2025-12-31', retrievedAt: '2025-12-29T00:00:00Z' },
+    { disclosedOn: '2026-01-01', retrievedAt: '2025-12-31T09:59:59.999Z' }
+  ]) {
+    assert.throws(() => read({ ...profile, ...row }), /INVALID_CONTRACT/);
+  }
+  for (const retrievedAt of ['2025-12-31T10:00:00Z', '2026-01-03T00:00:00Z']) {
+    const result = read({ ...profile, disclosedOn: '2026-01-01', retrievedAt });
+    assert.equal(result.status, 'available');
+    assert.equal(result.profile.retrievedAt, retrievedAt);
+  }
+});
+
 test('manager identity samples from #8 keep the two feeders separate from the listed ETF', () => {
   // Public identities only. Unknown fees are intentionally not inferred.
   const targetEtf = { market: 'SSE', code: '510310', shareClass: null };
