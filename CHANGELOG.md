@@ -1,5 +1,9 @@
 # Changes
 
+## 1.6.1
+
+- Fix a gap in the offline source guide: `fundlix-data route alpaca-iex-close` now points to the existing Alpaca historical IEX reader in English or Chinese. Discovery requires no keys and sends no request. Reading a price still requires an authorized Alpaca key pair; an IEX bar is not a consolidated US close. No provider, data entitlement or live-market verification was added ([#95](https://github.com/hpoenixf/fundlix-data/pull/95)).
+
 ## 1.6.0
 
 - Opt MCP clients into the public, no-key BLS monthly CPI-U index with `--public-cpi-u`. It is independent of `--public-sofr`; neither data source is enabled by default. CPI-U returns an unadjusted index level, not an inflation rate or a historical vintage ([#91](https://github.com/hpoenixf/fundlix-data/pull/91)).
