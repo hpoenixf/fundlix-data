@@ -6,6 +6,8 @@
 
 A read-only TypeScript library for dated fund observations, disclosed holdings, annual revenue and official reference rates. Each result keeps the source, units and observation date where known. No database, agent runtime, model or account is required for the offline demo.
 
+Version 1.5.0 expands offline source discovery and MCP read-only capability hints, and strengthens cancellation, publication chronology and ambiguous disclosure handling. See [Changes](CHANGELOG.md) for limits and evidence.
+
 Version 1.4.0 adds dated research inputs, point-in-time SOFR selection, and an offline source and access guide. MCP clients may send standard request metadata.
 
 Version 1.3.0 adds Node 25.9 support, optional Alpaca IEX daily bars and a separate forward-adjusted ETF reader for HiThink. See the [API guide](API.md) for price conventions and access requirements.
@@ -19,7 +21,7 @@ npm install --save-exact --ignore-scripts @fundlix/data@latest
 ./node_modules/.bin/fundlix-data
 ```
 
-For a reproducible example, run `npm install --save-exact --ignore-scripts @fundlix/data@1.4.1` instead. Installation needs npm access; the demo does not.
+For a reproducible example, run `npm install --save-exact --ignore-scripts @fundlix/data@1.5.0` instead. Installation needs npm access; the demo does not. If 1.5.0 is not yet published, build this checkout and install its local tarball instead.
 
 The sample selects a synthetic unit NAV of `1.2345` for 2028-02-29. Check the metric, observation date and source together: the closing price in the same fixture is **not** the NAV. This command makes no vendor request. Live HiThink NAV reconciliation with the fund manager is still pending.
 
