@@ -128,7 +128,7 @@ Verify your personal entitlement in [HiThink](https://fuyao.aicubes.cn/admin/) a
 ./node_modules/.bin/fundlix-data hithink-nav --live VERIFIED_THSCODE A 2026-12-16 CNY
 ```
 
-The exact-date read uses the last month of unit NAVs. An absent key returns `forbidden` before any request. No raw provider response or key is returned. See [holdings and cutoffs](README.zh-CN.md). Wind users can use the [existing Fundlix CLI](https://github.com/hpoenixf/fundlix/blob/main/docs/wind-fund-mcp.zh-CN.md) with their own `WIND_API_KEY` after checking [Wind permissions](https://www.wind.com.cn/portal/zh/ClientApi/index.html). A closing price cannot answer a NAV question.
+The exact-date read uses the last month of unit NAVs. No exact row in that window does not mean the fund never disclosed a NAV for the day. An absent key returns `forbidden` before any request. No raw provider response or key is returned. See [holdings and cutoffs](README.zh-CN.md). Wind users can use the [existing Fundlix CLI](https://github.com/hpoenixf/fundlix/blob/main/docs/wind-fund-mcp.zh-CN.md) with their own `WIND_API_KEY` after checking [Wind permissions](https://www.wind.com.cn/portal/zh/ClientApi/index.html). A closing price cannot answer a NAV question.
 
 ## No vendor access yet
 

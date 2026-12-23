@@ -188,7 +188,10 @@ try {
       currency,
       apiKey: process.env.HITHINK_FINANCE_API_KEY
     });
-    console.log(JSON.stringify(result, null, 2));
+    const report = result.reason === 'no-exact-observation'
+      ? { ...result, nextStep: 'This queries the provider’s monthly window, not the fund’s full history. For an older date, check a dated fund-manager disclosure.' }
+      : result;
+    console.log(JSON.stringify(report, null, 2));
     if (result.status !== 'available') process.exitCode = 1;
   } else {
     const history = (args.length === 4 || args.length === 6) && args.at(-2) === '--from';
