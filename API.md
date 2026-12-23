@@ -104,7 +104,12 @@ The host owns returns, FX translation, valuation ranks, exposure differences, fi
 For a vintage, use `await readSofr(on, { asOf, history })` or the synchronous
 `selectSofrAsOf(on, asOf, history)`. Both run locally. Missing evidence returns
 `value: null` with a reason, never the current observation. The CLI prints that
-result and exits 1 when missing. Cutoffs are inclusive. A supplied publication must be after the effective
+result and exits 1 when missing. Cutoffs are inclusive. For an effective day
+before 2018-04-02 the as-of reader returns `missing/before-series-start`, even
+when a caller supplies a ledger: the [New York Fed records the first official
+fixing](https://www.newyorkfed.org/markets/opolicy/operating_policy_200212) as
+effective April 2 and published April 3, 2018. Earlier indicative observations
+are not official fixings. This boundary does not establish an intraday timestamp. A supplied publication must be after the effective
 calendar day in America/New_York. This is a necessary date-level check, not a
 claim of the official business-day schedule or exact intraday publication time.
 

@@ -60,13 +60,18 @@ function reference(value: unknown) {
   return url.href;
 }
 
+// NY Fed operating_policy_200212: the first official SOFR had value date 2018-04-02.
+// Older indicative/research observations are not published fixings.
+const firstOfficialEffectiveDay = '2018-04-02';
+
 // A supplied ledger must explicitly cover the cutoff. A latest-rate lookup cannot prove a vintage.
 export function selectSofrAsOf(on: string, asOf: string, history?: unknown) {
   requireDay(on);
   const cutoff = instant(asOf);
   const base = { series: 'SOFR', unit: 'percent', observedOn: on, asOf: cutoff } as const;
-  const missing = (reason: 'history-unavailable' | 'not-yet-published' | 'incomplete-history') =>
+  const missing = (reason: 'history-unavailable' | 'not-yet-published' | 'incomplete-history' | 'before-series-start') =>
     ({ ...base, status: 'missing', value: null, reason, version: null }) as const;
+  if (on < firstOfficialEffectiveDay) return missing('before-series-start');
   if (history === undefined) return missing('history-unavailable');
   const h = exact(history, ['on', 'completeThrough', 'retrievedAt', 'source', 'versions']);
   if (h.on !== on || !Array.isArray(h.versions) || h.versions.length > 64) return invalid();
