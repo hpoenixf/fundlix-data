@@ -65,6 +65,33 @@ test('FRED constrains dates and vintage, keeps observation and retrieval separat
     'invalid-response'
   );
 });
+test('FRED rejects contradictory response envelope even when observations appear valid', async (t) => {
+  const envelope = {
+    observation_start: day, observation_end: day, units: 'lin', output_type: 1, offset: 0,
+    realtime_start: '2025-01-06', realtime_end: '2025-01-06', ...fred()
+  };
+  const query = body => readFredDgs10(day, { ...options(body), vintage: '2025-01-06' });
+  assert.equal((await query(envelope)).status, 'available');
+  assert.equal((await query({ ...envelope, count: 0, observations: [] })).status, 'missing');
+  for (const [name, patch] of [
+    ['percentage change unit', { units: 'pch' }],
+    ['wrong response type', { output_type: 2 }],
+    ['nonzero offset', { offset: 1 }],
+    ['wrong bounds absent row', { observation_start: '2025-01-01', count: 0, observations: [] }],
+    ['wrong vintage', { realtime_start: '2025-01-07', realtime_end: '2025-01-07' }],
+    ['incomplete vintage interval', { realtime_end: null }]
+  ]) {
+    await t.test(name, async () => {
+      const result = await query({ ...envelope, ...patch });
+      assert.equal(result.status, 'invalid-response');
+      assert.equal(result.value, null);
+      assert.equal(result.retrievedAt, null);
+    });
+  }
+  const mismatch = await readFredDgs10(day, options({ ...envelope, realtime_start: '2025-01-07', realtime_end: '2025-01-07' }));
+  assert.equal(mismatch.status, 'invalid-response');
+  assert.equal((await query(fred())).value, '4.50');
+});
 test('NY Fed SOFR matches type and effective date', async () => {
   const row = { type: 'SOFR', effectiveDate: day, percentRate: 4.25 };
   const r = await readSofr(day, options({ refRates: [row] }));
