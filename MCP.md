@@ -48,7 +48,7 @@ Errors are returned as MCP tool errors with stable messages such as `LOCAL_OBSER
 
 ### Public CPI-U
 
-Use `fundlix-data-mcp --public-cpi-u` (or `fundlix-data --mcp-server --public-cpi-u`) to opt into the official BLS exact-month reader. It does not enable SOFR or any other provider. Query dataset `reference-statistics.cpi-u` with `{"metric":"statistics.cpi-u","month":"2026-01"}`. The observation is a monthly, unadjusted CPI-U index level (1982–84 = 100), not an inflation rate, publication timestamp or historical vintage. The current public rolling window may omit a month; omitted months are not zero. No API key is required.
+Use `fundlix-data-mcp --public-cpi-u` (or `fundlix-data --mcp-server --public-cpi-u`) to opt into the official BLS exact-month reader. It does not enable SOFR or any other provider. Query dataset `reference-statistics.cpi-u` with `{"metric":"statistics.cpi-u","month":"2026-01"}`. The observation is a monthly, unadjusted CPI-U index level (1982–84 = 100), not an inflation rate, publication timestamp or historical vintage. The published npm 1.6.3 pinned above searches a rolling three-year window; older observations can appear missing even when BLS published them. Builds containing the exact-year query ask BLS for the specified year once. A missing month is never zero. No API key is required.
 
 ### Historical SOFR
 

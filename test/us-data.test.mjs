@@ -224,13 +224,37 @@ test('Twelve Data honours exclusive end across leap days and rejects previous se
   assert.equal(noData.status, 'missing');
   assert.equal(noData.observedOn, null);
 });
-test('CPI-U selects a month across years and excludes annual averages and duplicated observations', async () => {
+test('CPI-U requests the exact historical year once without credentials and selects only the requested month', async () => {
+  const seen = [];
+  const result = await readCpiU('2019-01', { fetchImpl: async (url, init) => {
+    seen.push({ url, method: init.method, body: JSON.parse(init.body), headers: init.headers,
+      redirect: init.redirect, credentials: init.credentials, cache: init.cache });
+    return Response.json({ status: 'REQUEST_SUCCEEDED', Results: { series: [{
+      seriesID: 'CUUR0000SA0', data: [
+        { year: '2019', period: 'M02', value: '252.776' },
+        { year: '2019', period: 'M01', value: '251.712' }
+      ]
+    }] } });
+  } });
+  assert.deepEqual(seen, [{
+    url: 'https://api.bls.gov/publicAPI/v1/timeseries/data/', method: 'POST',
+    body: { seriesid: ['CUUR0000SA0'], startyear: '2019', endyear: '2019' },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    redirect: 'error', credentials: 'omit', cache: 'no-store'
+  }]);
+  assert.equal(result.source, seen[0].url);
+  assert.equal(result.status, 'available');
+  assert.equal(result.value, '251.712');
+  assert.equal(result.observedMonth, '2019-01');
+});
+
+test('CPI-U excludes annual averages and duplicated observations', async () => {
   const row = { year: '2025', period: 'M01', value: '310.010' };
   const input = (data, seriesID = 'CUUR0000SA0') =>
     options({ status: 'REQUEST_SUCCEEDED', Results: { series: [{ seriesID, data }] } });
   const r = await readCpiU(
     '2025-01',
-    input([{ ...row, year: '2024' }, { ...row, period: 'M13' }, row])
+    input([{ ...row, period: 'M13' }, row])
   );
   assert.equal(r.value, row.value);
   assert.equal(r.observedMonth, '2025-01');
@@ -245,6 +269,8 @@ test('CPI-U rejects malformed month identities instead of claiming verified abse
   const row = { year: '2025', period: 'M01', value: '310.010' };
   for (const [name, rows] of [
     ['empty row', [{}]],
+    ['different year only', [{ ...row, year: '2024' }]],
+    ['different year beside requested month', [row, { ...row, year: '2024' }]],
     ['numeric year', [{ ...row, year: 2025 }]],
     ['impossible year', [{ ...row, year: '0000' }]],
     ['invalid month', [{ ...row, period: 'M14' }]],
@@ -259,7 +285,7 @@ test('CPI-U rejects malformed month identities instead of claiming verified abse
       assert.equal(result.retrievedAt, null);
     });
   }
-  for (const rows of [[], [{ ...row, period: 'M13' }], [{ ...row, year: '2024' }]]) {
+  for (const rows of [[], [{ ...row, period: 'M13' }]]) {
     const result = await readCpiU('2025-01', input(rows));
     assert.equal(result.status, 'missing');
     assert.equal(result.value, null);

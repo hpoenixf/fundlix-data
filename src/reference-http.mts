@@ -27,21 +27,41 @@ export function hasKey(key: unknown): key is string {
   return typeof key === 'string' && /^[a-zA-Z0-9_-]{1,512}$/.test(key);
 }
 
-export async function referenceGet(
+type ParseReference = (body: Record<string, unknown>) => Parsed;
+type ReadRequest =
+  | { method: 'GET'; headers?: Record<string, string> }
+  | { method: 'POST'; body: string; headers: { 'Content-Type': 'application/json' } };
+
+export function referenceGet(
   url: URL,
   options: ReferenceOptions,
-  parse: (body: Record<string, unknown>) => Parsed,
+  parse: ParseReference,
   authHeaders?: Record<string, string>,
   parseBadRequest = false
 ) {
+  return referenceRequest(url, options, parse, { method: 'GET', headers: authHeaders }, parseBadRequest);
+}
+
+// Some read-only official APIs put the query in a JSON body rather than a URL.
+export function referencePostQuery(
+  url: URL, options: ReferenceOptions, query: Record<string, unknown>, parse: ParseReference
+) {
+  return referenceRequest(url, options, parse, {
+    method: 'POST', body: JSON.stringify(query), headers: { 'Content-Type': 'application/json' }
+  }, false);
+}
+
+async function referenceRequest(
+  url: URL, options: ReferenceOptions, parse: ParseReference, request: ReadRequest, parseBadRequest: boolean
+) {
   const timeout = AbortSignal.timeout(20000);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
-  const headers: Record<string, string> = { Accept: 'application/json', ...authHeaders };
+  const headers: Record<string, string> = { Accept: 'application/json', ...request.headers };
   let received = false;
   try {
     signal.throwIfAborted();
     const response = await (options.fetchImpl ?? fetch)(url.href, {
-      method: 'GET',
+      ...request,
       headers,
       redirect: 'error',
       cache: 'no-store',
