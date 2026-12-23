@@ -108,6 +108,14 @@ result and exits 1 when missing. Cutoffs are inclusive. A supplied publication m
 calendar day in America/New_York. This is a necessary date-level check, not a
 claim of the official business-day schedule or exact intraday publication time.
 
+For this SOFR ledger, `revision` means a revision of the **published rate** on the
+initial publication day in New York; it is not a later historical recalculation.
+In its [April 16, 2018 statement](https://www.newyorkfed.org/markets/opolicy/operating_policy_180416),
+the New York Fed described an input error but did not revise the previously
+published SOFR values. A later research estimate must not replace those
+historical values. Neither an expected release hour nor an effective date is
+proof of a particular version's publication timestamp.
+
 Save this fictional ledger as `history.json`. No provider attestation is implied.
 
 ```json

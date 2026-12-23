@@ -103,8 +103,14 @@ export function selectSofrAsOf(on: string, asOf: string, history?: unknown) {
     versions.slice(1).some((v) => v.kind !== 'revision')
   )
     return invalid();
-  if (!versions.length || versions[0].kind !== 'initial' || completeThrough < cutoff)
-    return missing('incomplete-history');
+  if (!versions.length || versions[0].kind !== 'initial') return missing('incomplete-history');
+  // The NY Fed distinguishes a same-publication-day rate revision from a later
+  // historical recalculation. Compare NY calendar dates, not UTC dates or an
+  // assumed release hour; a caller-provided ledger is not official attestation.
+  const publicationDay = newYorkDay(versions[0].publishedAt);
+  if (versions.slice(1).some((v) => newYorkDay(v.publishedAt) !== publicationDay))
+    return invalid();
+  if (completeThrough < cutoff) return missing('incomplete-history');
   const selected = versions.filter((v) => v.publishedAt <= cutoff).at(-1);
   if (!selected) return missing('not-yet-published');
   const { value, ...version } = selected;
