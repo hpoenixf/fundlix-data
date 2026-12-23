@@ -208,3 +208,6 @@ const historical = await readHiThinkHoldings({
 ## 认领新人任务
 
 在未分配、开放的 `good first issue` 下单独回复 `claim`；当 Assignees 显示你的用户名即可开始。每人在本仓同时只认领一个新人任务。以最先处理成功的认领为准，旧留言不会占位。已有人负责、相关 PR 正在做、或没有新人标签的任务不会被自动分配。
+
+
+查询「沪深300指数快照能力」可运行 `fundlix-data route wind-csi300-snapshot`。它返回 Wind 指数域的合约说明，不会取数。已能查 ETF 收盘价不等于已开通指数权限；沪深300不代表全 A 股成交额或涨跌家数。见 [来源与权限](PROVIDERS.md)。

@@ -1,6 +1,14 @@
 // Only public navigation information belongs here. No provider or environment discovery.
 export const routes = [
   {
+    id: 'wind-csi300-snapshot',
+    questions: ['CSI 300 index snapshot capability', '沪深300指数快照能力'],
+    entry: 'owner-contract-only', metric: 'csi-300-index-snapshot', liveInDataPackage: false,
+    accountRequired: true, permission: 'wind-index-owner-entitlement-unverified', variables: [],
+    official: 'https://github.com/Wind-Alice/AliceMarket/blob/ab8fa4cfc7904fa28d2a7297cd293d192eda3b5e/skills/wind-mcp-skill/references/index.md',
+    next: 'Verify index_data/get_index_price_indicators in the authorized owner host. No standalone live command.'
+  },
+  {
     id: 'sofr',
     questions: ['SOFR', '查询 SOFR', 'Where can I find SOFR?', '如何查询 SOFR？'],
     entry: 'standalone',

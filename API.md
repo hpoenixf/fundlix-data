@@ -150,3 +150,8 @@ On 2026-12-19 UTC the [NY Fed 2025-03-07 response](https://markets.newyorkfed.or
 contained one row with effectiveDate and revisionIndicator, without separate
 publication timestamps or a version ledger. The [revision policy](https://www.newyorkfed.org/markets/reference-rates/additional-information-about-reference-rates)
 does not supply those timestamps. This check covers only that response.
+
+
+### CSI 300 owner snapshot contract (no transport)
+
+`csi300OwnerContract` describes one documented snapshot request for `000300.SH`; it does not send it. `inspectCsi300Snapshot(on, knownAt, evidence?)` checks an **already normalized, privately authorized host projection**, not a vendor wire response. Supply a UTC cutoff and local Shanghai trade date/time from the response; if retrieval was after cutoff, no value is returned. Publication time is unknown. Only `response-confirmed` index identity and an explicit point unit qualify; never infer a final close from the clock or reuse an older quote as today's. A synthetic positive is labelled `sample-only`. No authorized read yields `unavailable/no-index-read`. The SDK quarantines levels outside [1, 1,000,000) points as `unverified-level-scale`: a broad check around the documented 1,000-point index base, not a claim that every price inside it is valid or that the index cannot exceed it. An optional `dayChange: {unit: "percent", value: "-1.25"}` carries the reported signed daily change only if that unit was confirmed; missing is null, not zero. This narrow slice reports a single index, **not** all-A-share breadth, turnover, any individual holding or a public feed.
