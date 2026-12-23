@@ -142,3 +142,28 @@ test('readSofr never falls through to a live request for historical options', as
   );
   await assert.rejects(readSofr(on, { history: h, fetchImpl }), /INVALID_CONTRACT/);
 });
+
+test('later historical recalculations are not official SOFR revisions', () => {
+  const ledger = (first, update) => ({
+    ...h,
+    completeThrough: update,
+    retrievedAt: update,
+    versions: [
+      { ...h.versions[1], publishedAt: first },
+      { ...h.versions[0], publishedAt: update }
+    ]
+  });
+  // Both instants are March 11 in UTC, but the second is the next New York day.
+  const first = '2025-03-11T03:59:59Z';
+  const nextNyDay = '2025-03-11T04:00:00Z';
+  assert.throws(() => select(on, nextNyDay, ledger(first, nextNyDay)), /INVALID_CONTRACT/);
+
+  // Different UTC dates can still be one New York publication day.
+  const beforeMidnightUtc = '2025-03-10T23:59:59Z';
+  const afterMidnightUtc = '2025-03-11T00:00:00Z';
+  const proof = ledger(beforeMidnightUtc, afterMidnightUtc);
+  assert.equal(select(on, beforeMidnightUtc, proof).version.id, 'v1');
+  const revised = select(on, afterMidnightUtc, proof);
+  assert.equal(revised.version.id, 'v2');
+  assert.equal(revised.identityEvidence, 'caller-supplied');
+});
