@@ -190,7 +190,7 @@ const historical = await readHiThinkHoldings({
 
 ## 最近一个月的场外单位净值
 
-本人核对权限、完整代码、份额和币种后运行 `./node_modules/.bin/fundlix-data hithink-month --live VERIFIED_THSCODE A CNY`。输出包含最近一笔有值的净值及月内记录。按估值日排序，周末或缺失日不顺延。通过 ESM 调用 `readHiThinkNavMonth` 时，可显式传入 `checkSnapshot: true` 多查一次最新快照。快照没有净值日期，和序列不一致时标记 different，无法核实时标记 unverified，均保留原序列。
+本人核对权限、完整代码、份额和币种后运行 `./node_modules/.bin/fundlix-data hithink-month --live VERIFIED_THSCODE A CNY`。输出包含最近一笔有值的净值及月内记录。按估值日排序，周末或缺失日不顺延。通过 ESM 调用 `readHiThinkNavMonth` 时，可显式传入 `checkSnapshot: true` 多查一次最新快照。含估值日核对的版本只比较同一只基金、同一净值日的数值；快照缺少净值日期或日期不同，均标记为 `unverified`。涨跌幅日期不能替代净值日期，快照也不会覆盖月序列。npm 1.6.3 只比数值，不查日期。
 
 同花顺单次请求超时 8 秒，每个模块实例最多同时处理两次，超出返回 busy。默认不重试、不缓存；仅当调用方明确开启 `retryRateLimit: true`，秒限额才等待 1 秒后重试一次。可用 signal 取消。日限额、超时或无权限直接停止。[数据权限清单](https://github.com/hpoenixf/fundlix-data/blob/main/PROVIDERS.md) · [同日净值研究步骤](https://github.com/hpoenixf/fundlix-data/blob/main/skills/fund-nav-research/SKILL.md)
 

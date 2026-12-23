@@ -16,7 +16,7 @@ const options = {
 };
 const row = { nav_date: Date.parse('2026-12-17T00:00:00+08:00'), unit_nav: 1.25, adj_nav: 2 };
 const ok = (item) => Response.json({ code: 0, data: { item } });
-test('monthly sequence controls the latest unit NAV even if an undated snapshot differs', async () => {
+test('monthly sequence controls the latest unit NAV when an undated snapshot has a different value', async () => {
   const calls = [];
   const result = await read({
     ...options,
@@ -30,7 +30,7 @@ test('monthly sequence controls the latest unit NAV even if an undated snapshot 
   });
   assert.equal(calls[0].searchParams.get('range'), 'month');
   assert.equal(calls[1].searchParams.get('thscodes'), options.thscode);
-  assert.equal(result.snapshot, 'different');
+  assert.equal(result.snapshot, 'unverified');
   assert.equal(result.latest.observedOn, '2026-12-17');
   assert.equal(result.latest.value, '1.25');
   assert.equal(result.observations[1].value, null);
@@ -169,4 +169,28 @@ test('a distribution can separate unit, cumulative and adjusted NAV without chan
   }));
   for (const [metric, , value] of metrics)
     assert.equal(selectFundObservation({ ...query, metric }, rows).observation.value, value);
+});
+
+test('snapshot checks compare dated unit NAVs for the same fund and valuation day only', async () => {
+  const day = row.nav_date;
+  const check = async (snapshot, expected) => {
+    let calls = 0;
+    const result = await read({ ...options, checkSnapshot: true,
+      fetchImpl: async () => ++calls === 1 ? ok([row]) : ok([snapshot]) });
+    assert.equal(result.snapshot, expected);
+    assert.equal(result.latest.value, '1.25');
+    assert.equal(result.latest.observedOn, '2026-12-17');
+    assert.equal(result.latest.source.identityEvidence, 'request-only');
+    assert.equal(result.observations.length, 1);
+    assert.equal(calls, 2);
+  };
+  const sameFund = { thscode: options.thscode, unit_nav: row.unit_nav };
+  for (const nav_date of [day - 86400000, day + 86400000, day + 28800000, day + 1, null, String(day)]) {
+    for (const unit_nav of [1.25, 1.27])
+      await check({ ...sameFund, nav_date, unit_nav, chg_pct_date: day }, 'unverified');
+  }
+  await check({ ...sameFund, chg_pct_date: day }, 'unverified');
+  await check({ ...sameFund, nav_date: day, thscode: '999991.SYN' }, 'unverified');
+  await check({ ...sameFund, nav_date: day, chg_pct_date: day - 86400000 }, 'consistent');
+  await check({ ...sameFund, nav_date: day, unit_nav: 1.27 }, 'different');
 });

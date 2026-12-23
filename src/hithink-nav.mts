@@ -109,6 +109,9 @@ export async function readHiThinkNavMonth(options: NavOptions & { checkSnapshot?
       if (
         object(row) &&
         row.thscode === thscode &&
+        // The snapshot's NAV date is optional Shanghai midnight. The separate
+        // change-percentage date never establishes a unit NAV's valuation day.
+        row.nav_date === Date.parse(latest.observedOn + 'T00:00:00+08:00') &&
         typeof row.unit_nav === 'number' &&
         Number.isFinite(row.unit_nav) &&
         row.unit_nav >= 0
