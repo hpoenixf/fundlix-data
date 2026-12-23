@@ -84,6 +84,11 @@ async function attempt(
       signal?.aborted ? 'cancelled' : deadline.aborted ? 'timeout' : 'unavailable'
     );
   }
+  if (guard.aborted || response.redirected || response.headers.has('Content-Range')) {
+    void response.body?.cancel().catch(() => undefined);
+    if (guard.aborted) return unavailable(signal?.aborted ? 'cancelled' : 'timeout');
+    return unavailable('invalid-response');
+  }
   let body: unknown;
   try {
     body = await boundedBody(response);
