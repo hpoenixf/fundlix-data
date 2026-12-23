@@ -1,10 +1,30 @@
 # Fundlix Data
 
-[中文指南](README.zh-CN.md) · [Changes](CHANGELOG.md) · [2.0 roadmap](https://github.com/hpoenixf/fundlix/issues/481) · [Contribute](https://github.com/hpoenixf/fundlix-data/blob/main/CONTRIBUTING.md)
+[中文指南](README.zh-CN.md) · [Connect a source](CONNECT.md) · [MCP guide](MCP.md) · [Changes](CHANGELOG.md) · [2.0 roadmap](https://github.com/hpoenixf/fundlix/issues/481) · [Contribute](CONTRIBUTING.md)
 
-[Connect your first data source · Find API keys · Copy a prompt](CONNECT.md)
+**Read a financial observation with its source, date and units intact, without confusing a closing price with unit NAV.**
 
-A read-only TypeScript library for dated fund observations, disclosed holdings, annual revenue and official reference rates. Each result keeps the source, units and observation date where known. No database, agent runtime, model or account is required for the offline demo.
+In an empty directory with supported Node.js and npm, run the sample. Download requires npm access; the sample uses no API key, model or database.
+
+```sh
+npm exec --yes --ignore-scripts --package=@fundlix/data@1.6.3 -- fundlix-data
+```
+
+Excerpt from the actual JSON:
+
+```text
+"metric": "unit-nav",
+"value": "1.2345",
+"observedOn": "2028-02-29",
+"reference": "synthetic:unit-nav"
+```
+
+This is a synthetic unit NAV, not a live market quote.
+
+<details>
+<summary>Versions, supported Node.js releases, and project installation</summary>
+
+Version 1.6.3 supports Node 22.23.2–22.x, 24.12.0–24.x, 25.9.0–25.x and 26.15.1–26.x. No Fundlix runtime, interface or account is needed.
 
 In 1.6.2, the [MCP sample catalog](MCP.md) gives you a complete dated query to run offline. An [Alpaca history request](CONNECT.md#130--alpaca-basic-history) now tells you whether your key pair was missing locally or the provider refused it.
 
@@ -27,15 +47,17 @@ npm install --save-exact --ignore-scripts @fundlix/data@latest
 ./node_modules/.bin/fundlix-data
 ```
 
-For a reproducible example, run `npm install --save-exact --ignore-scripts @fundlix/data@1.6.3` instead. Installation needs npm access; the demo does not. If 1.6.3 is not yet published, build this checkout and install its local tarball instead.
+For a reproducible example, run `npm install --save-exact --ignore-scripts @fundlix/data@1.6.3` instead. Installation needs npm access; the demo does not. For an unpublished checkout, build the source and install its local tarball instead.
 
 The sample selects a synthetic unit NAV of `1.2345` for 2028-02-29. Check the metric, observation date and source together: the closing price in the same fixture is **not** the NAV. This command makes no vendor request. Live HiThink NAV reconciliation with the fund manager is still pending.
 
 Need a research report rather than a data row? Start with [Fundlix](https://github.com/hpoenixf/fundlix). To assess a saved answer, use [Fundlix Eval](https://github.com/hpoenixf/fundlix-eval); to check evidence for a code change, use [Agent Engineering Suite](https://github.com/hpoenixf/agent-engineering-suite). None is needed to query Data.
 
+</details>
+
 ## US rates, CPI and closing prices (1.1)
 
-The first two reads are public. The other commands need your host to inject `FRED_API_KEY`, `TWELVE_DATA_API_KEY` and, for the comparison, `ALPHA_VANTAGE_API_KEY`. Use a recent completed session within the last 100 trading days. See the [API guide](API.md) for listing and access limits.
+Install Data in your project as shown above before running these follow-on commands. The first two reads are public. The other commands need your host to inject `FRED_API_KEY`, `TWELVE_DATA_API_KEY` and, for the comparison, `ALPHA_VANTAGE_API_KEY`. Use a recent completed session within the last 100 trading days. See the [API guide](API.md) for listing and access limits.
 
 ```sh
 npx fundlix-data sofr --on 2025-01-02
