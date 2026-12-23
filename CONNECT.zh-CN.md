@@ -9,7 +9,7 @@
 这道题用包里的虚构数据。[直接在终端试](#1-先在本机试一条)不需要数据 Key 或模型账户。你也可以把下面这段复制给已有的 Codex 或 Claude Code：
 
 ```text
-用 @fundlix/data 1.6.0 自带的离线样例回答：2028-02-29 的单位净值是多少？为什么不能拿同一份样例里的场内收盘价替代？
+用 @fundlix/data 1.6.1 自带的离线样例回答：2028-02-29 的单位净值是多少？为什么不能拿同一份样例里的场内收盘价替代？
 在空目录安装固定版本后运行 ./node_modules/.bin/fundlix-data，只读本机样例；不要访问数据供应商或提示我配置 Key。
 报告数值、指标、日期和来源类型，并明确这是 synthetic 样例，不是实际基金净值。
 ```
@@ -21,7 +21,7 @@
 ```text
 我想查询 2025-01-02 的美国十年期国债收益率，按 2025-01-06 当时可见的数据核对。
 
-请用 @fundlix/data 1.6.0 帮我在当前项目完成这一个只读任务。
+请用 @fundlix/data 1.6.1 帮我在当前项目完成这一个只读任务。
 先检查 Node 版本和现有依赖。若未安装，在新的临时目录安装固定版本，运行离线样例和 --help。
 阅读包内 CONNECT.zh-CN.md，说明需要哪个来源、什么权限、是否有免 Key 方案。
 只检查相关环境变量有没有值。缺少时给我官方申请链接、菜单位置和变量名，
@@ -48,7 +48,7 @@
 ```sh
 node --version
 npm init -y
-npm install --save-exact --ignore-scripts @fundlix/data@1.6.0
+npm install --save-exact --ignore-scripts @fundlix/data@1.6.1
 ./node_modules/.bin/fundlix-data
 ```
 
@@ -145,8 +145,8 @@ This product uses the FRED® API but is not endorsed or certified by the Federal
 | 加拿大央行美元兑加元 | standalone | https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/ | — |
 | Alpaca IEX 历史收盘价 | standalone | https://docs.alpaca.markets/us/docs/about-market-data-api | APCA_API_KEY_ID, APCA_API_SECRET_KEY |
 
-用当前源码构建的包运行 `./node_modules/.bin/fundlix-data route alpaca-iex-close`，可离线查看 IEX 美元未复权收盘价的入口。它只代表一个交易场所，不是美国全市场报价。查入口不需要凭据，另行查询历史行情才需要已有授权的两项凭据。npm 1.6.0 尚无这条导航，请直接使用上面的 Alpaca 历史日线命令。
+用 1.6.1 运行 `./node_modules/.bin/fundlix-data route alpaca-iex-close`，可离线查看 IEX 美元未复权收盘价的入口。它只代表一个交易场所，不是美国全市场报价。查入口不需要凭据，另行查询历史行情才需要已有授权的两项凭据。npm 1.6.0 尚无这条导航，请直接使用上面的 Alpaca 历史日线命令。
 
-使用固定版本 1.6.0，可离线运行 `./node_modules/.bin/fundlix-data route sofr`、`./node_modules/.bin/fundlix-data route cpi-u`、`./node_modules/.bin/fundlix-data route check-eur-usd`、`./node_modules/.bin/fundlix-data route fred-dgs10` 或 `./node_modules/.bin/fundlix-data route sec-edgar`。若 1.6.0 尚未发布，请构建当前源码并安装本地 tarball。旧版 1.4.1 的 route 目录对这些新增入口返回 `unsupported`，但直接查询命令已存在（见 `--help`）。对于 standalone 入口，返回的 `next` 是命令模板。将开头的可执行文件名替换为 `./node_modules/.bin/fundlix-data`，直接使用当前项目已安装的版本，无需全局安装或查找时再次下载。只有另行执行数据查询才会联网；Wind 的宿主链接是阅读材料，不是独立 CLI 命令。美国 CPI-U 是未经季调的月度指数（1982–84 = 100），不是通胀百分比；超出公开数据窗口的月份可能缺失。汇率单位是每欧元兑多少美元。欧洲央行和德国央行分发的是**同一个定盘值**，比对一致只能说明两个渠道相符，不是两份独立报价。
+从 1.6.0 起，可离线运行 `./node_modules/.bin/fundlix-data route sofr`、`./node_modules/.bin/fundlix-data route cpi-u`、`./node_modules/.bin/fundlix-data route check-eur-usd`、`./node_modules/.bin/fundlix-data route fred-dgs10` 或 `./node_modules/.bin/fundlix-data route sec-edgar`。旧版 1.4.1 的 route 目录对这些新增入口返回 `unsupported`，但直接查询命令已存在（见 `--help`）。对于 standalone 入口，返回的 `next` 是命令模板。将开头的可执行文件名替换为 `./node_modules/.bin/fundlix-data`，直接使用当前项目已安装的版本，无需全局安装或查找时再次下载。只有另行执行数据查询才会联网；Wind 的宿主链接是阅读材料，不是独立 CLI 命令。美国 CPI-U 是未经季调的月度指数（1982–84 = 100），不是通胀百分比；超出公开数据窗口的月份可能缺失。汇率单位是每欧元兑多少美元。欧洲央行和德国央行分发的是**同一个定盘值**，比对一致只能说明两个渠道相符，不是两份独立报价。
 
 另行核对权限和日期后再运行返回的命令。FRED 示例指定了历史数据版本日期，需要已有 API Key；SEC 不需要账号或 API Key，但需要用户批准向 SEC 发送的 User-Agent 联系信息，目前明确支持 AAPL。离线查找入口不会读取这些变量或联系数据源。同花顺示例需先在终端设置 THSCODE，填写已核实的场外人民币 A 类完整代码及后缀，示例日期为 2026 年 9 月 30 日。Wind 只返回主仓入口，独立包不会执行 Wind 命令。
