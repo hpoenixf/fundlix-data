@@ -113,3 +113,41 @@ test('only the anonymous consumer retries an exact npm install index lag after v
   assert.equal(attempts, 7);
   assert.equal(waited, 80000);
 });
+
+test('a missing exact registry tarball shares the post-verification install retry budget', async () => {
+  const { installPublished } = await import('../scripts/npm-release.mjs');
+  const url = 'https://registry.npmjs.org/@fundlix/data/-/data-' + pkg.version + '.tgz';
+  const failure = (code, summary) => Object.assign(Error('npm install failed'), {
+    stdout: Buffer.from(JSON.stringify({ error: { code, summary } }))
+  });
+  const missing = (u, code = 'E404') => failure(code, 'Not Found - GET ' + u + ' - Not found');
+  const index = failure('ETARGET', 'No matching version found for @fundlix/data@' + pkg.version + '.');
+  const delays = [];
+  const delay = async ms => { delays.push(ms); };
+  const transient = [index, missing(url)];
+  assert.equal(await installPublished(pkg.version, () => {
+    if (transient.length) throw transient.shift();
+    return 'installed';
+  }, delay), 'installed');
+  assert.deepEqual(delays, [10000, 10000]);
+
+  for (const e of [
+    missing(url.replace('/data/-/data-', '/eval/-/eval-')),
+    missing(url.replace(pkg.version + '.tgz', '0.0.1.tgz')),
+    missing(url.replace('registry.npmjs.org', 'registry.example.org')),
+    missing(url.slice(0, url.indexOf('/-/'))),
+    missing(url + '?other=1'), missing(url, 'E403'), missing(url, 'EINTEGRITY'),
+    failure('E404', 'Not found')
+  ]) {
+    await assert.rejects(installPublished(pkg.version, () => { throw e; }, delay), err => err === e);
+  }
+  assert.equal(delays.length, 2);
+
+  const permanent = missing(url);
+  let tries = 0;
+  await assert.rejects(installPublished(pkg.version, () => {
+    throw ++tries <= 3 ? index : permanent;
+  }, delay), err => err === permanent);
+  assert.equal(tries, 7);
+  assert.deepEqual(delays.slice(2), Array(6).fill(10000));
+});

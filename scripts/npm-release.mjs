@@ -119,11 +119,13 @@ export async function waitForPublished(version, integrity, request = fetch, dela
   throw Error('Published version did not become visible');
 }
 
-// npm's install index can trail the exact version endpoint. Only call this after
+// The install index and tarball can trail the exact version endpoint. Only call this after
 // waitForPublished verifies the public version and its full SHA-512 integrity.
 export async function installPublished(version, install, delay = ms =>
   new Promise(resolve => setTimeout(resolve, ms))) {
   const expected = 'No matching version found for ' + name + '@' + version + '.';
+  const basename = name.split('/').at(-1);
+  const tarball = 'https://registry.npmjs.org/' + name + '/-/' + basename + '-' + version + '.tgz';
   for (let retry = 0; ; retry++) {
     try {
       return await install();
@@ -134,7 +136,10 @@ export async function installPublished(version, install, delay = ms =>
       } catch {
         throw error;
       }
-      if (retry >= 6 || failure?.code !== 'ETARGET' || failure.summary !== expected) throw error;
+      const indexLag = failure?.code === 'ETARGET' && failure.summary === expected;
+      const tarballLag = failure?.code === 'E404' &&
+        failure.summary === 'Not Found - GET ' + tarball + ' - Not found';
+      if (retry >= 6 || !(indexLag || tarballLag)) throw error;
       await delay(10_000);
     }
   }
