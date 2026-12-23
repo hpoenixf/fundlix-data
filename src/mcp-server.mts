@@ -172,7 +172,8 @@ const cpiDescriptor = {
     currency: null,
     basis: 'calendar-month',
     revision: '1',
-    query: { metric: 'statistics.cpi-u' }
+    query: { metric: 'statistics.cpi-u' },
+    exampleQuery: { metric: 'statistics.cpi-u', month: '2025-01' }
   }]
 };
 
@@ -180,7 +181,7 @@ const toolDefinitions = [
   {
     name: 'list_data',
     description:
-      'Discover available fund data collections. Returns a paged catalog of read-only datasets.',
+      'Discover the available read-only datasets and their series in a paged catalog.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -204,7 +205,7 @@ const toolDefinitions = [
   {
     name: 'query_data',
     description:
-      'Read an exact dated fund observation or a calendar-day history. Requires an explicit dataset and fund identity. Local rows must be supplied by the caller.',
+      'Choose a dataset. Fund datasets require a fund identity and date; local rows must be supplied by the caller. Use a date range only on metrics that support history.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -571,6 +572,8 @@ export function startMcpServer(
           break;
         case 'tools/list': {
           const tools = structuredClone(toolDefinitions);
+          if (publicSofr) tools[2].description += ' SOFR takes an effective date (on), not a fund identity.';
+          if (publicCpiU) tools[2].description += ' CPI-U takes a calendar month (YYYY-MM), not a fund identity.';
           const queryToolSchema = tools[2].inputSchema as { properties: Record<string, unknown> };
           (queryToolSchema.properties.dataset as { enum: string[] }).enum = context.descriptors.map(
             (entry) => entry.id as string

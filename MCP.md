@@ -60,7 +60,7 @@ In builds with the dated public example, `list_data` and `describe_data` expose 
 
 ### Public CPI-U
 
-Use `fundlix-data-mcp --public-cpi-u` (or `fundlix-data --mcp-server --public-cpi-u`) to opt into the official BLS exact-month reader. It does not enable SOFR or any other provider. Query dataset `reference-statistics.cpi-u` with `{"metric":"statistics.cpi-u","month":"2026-01"}`. The observation is a monthly, unadjusted CPI-U index level (1982–84 = 100), not an inflation rate, publication timestamp or historical vintage. The published npm 1.6.3 pinned above searches a rolling three-year window; older observations can appear missing even when BLS published them. Builds containing the exact-year query ask BLS for the specified year once. A missing month is never zero. No API key is required.
+Use `fundlix-data-mcp --public-cpi-u` (or `fundlix-data --mcp-server --public-cpi-u`) to opt into the official BLS exact-month reader. It does not enable SOFR or any other provider. Call `query_data` with `{"dataset":"reference-statistics.cpi-u","query":{"metric":"statistics.cpi-u","month":"2025-01"}}`. A fund code and a day are neither required nor accepted. Builds with the CPI-U example also expose the same complete query in `series[0].exampleQuery` on discovery; on npm 1.6.3 use the explicit arguments above. The observation is a monthly, unadjusted CPI-U index level (1982–84 = 100), not an inflation rate, publication timestamp or historical vintage. The published npm 1.6.3 pinned above searches a rolling three-year window; older observations can appear missing even when BLS published them. Builds containing the exact-year query ask BLS for the specified year once. A missing month is never zero. No API key is required.
 
 ### Historical SOFR
 
