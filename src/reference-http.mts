@@ -55,6 +55,10 @@ export async function referenceGet(
       void response.body?.cancel().catch(() => {});
       signal.throwIfAborted();
     }
+    if (response.redirected || response.headers.has('Content-Range')) {
+      void response.body?.cancel().catch(() => {});
+      return failure('invalid-response');
+    }
     if (response.status === 400 && parseBadRequest) {
       const error = await boundedBody(response);
       signal.throwIfAborted();
