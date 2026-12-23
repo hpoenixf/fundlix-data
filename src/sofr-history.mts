@@ -38,6 +38,20 @@ function instant(raw: unknown) {
   return new Date(time).toISOString();
 }
 
+// SOFR is published for the preceding New York transaction day. This is a
+// necessary date-level condition, not evidence of the exact publication time.
+function newYorkDay(value: string) {
+  const fields = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(new Date(value)).map(({ type, value }) => [type, value])
+  );
+  return fields.year.padStart(4, '0') + '-' + fields.month + '-' + fields.day;
+}
+
 function reference(value: unknown) {
   if (typeof value !== 'string' || value.length > 1024 || !URL.canParse(value)) return invalid();
   const url = new URL(value);
@@ -71,7 +85,7 @@ export function selectSofrAsOf(on: string, asOf: string, history?: unknown) {
         typeof row.value !== 'string' ||
         !/^-?\d{1,3}(?:\.\d{1,8})?$/.test(row.value) ||
         publishedAt > retrievedAt ||
-        publishedAt.slice(0, 10) < on
+        newYorkDay(publishedAt) <= on
       )
         return invalid();
       return {

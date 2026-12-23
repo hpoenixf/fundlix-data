@@ -104,7 +104,9 @@ The host owns returns, FX translation, valuation ranks, exposure differences, fi
 For a vintage, use `await readSofr(on, { asOf, history })` or the synchronous
 `selectSofrAsOf(on, asOf, history)`. Both run locally. Missing evidence returns
 `value: null` with a reason, never the current observation. The CLI prints that
-result and exits 1 when missing. Cutoffs are inclusive.
+result and exits 1 when missing. Cutoffs are inclusive. A supplied publication must be after the effective
+calendar day in America/New_York. This is a necessary date-level check, not a
+claim of the official business-day schedule or exact intraday publication time.
 
 Save this fictional ledger as `history.json`. No provider attestation is implied.
 

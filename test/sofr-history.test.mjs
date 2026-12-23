@@ -41,6 +41,32 @@ test('only the published vintage can be selected, inclusive and independent of i
   assert.equal(changed.version.publishedAt, '2025-03-10T18:33:00.000Z');
   assert.equal(changed.retrievedAt, '2025-03-11T00:01:00.000Z');
 });
+test('a supplied SOFR vintage cannot precede or occur on its New York effective date', async (t) => {
+  const ledger = (day, publishedAt) => ({
+    ...h, on: day, completeThrough: '2025-08-01T00:00:00Z', retrievedAt: '2025-08-01T01:00:00Z',
+    versions: [{ ...h.versions[1], publishedAt }]
+  });
+  for (const [day, publishedAt] of [
+    ['2025-03-07', '2025-03-07T03:50:00Z'],
+    ['2025-03-07', '2025-03-07T15:00:00Z'],
+    ['2025-03-07', '2025-03-08T01:00:00Z'],
+    ['2025-01-02', '2025-01-03T04:59:59.999Z'],
+    ['2025-07-01', '2025-07-02T03:59:59.999Z']
+  ]) {
+    await t.test(`${day} / ${publishedAt}`, () => {
+      assert.throws(() => select(day, publishedAt, ledger(day, publishedAt)), /INVALID_CONTRACT/);
+    });
+  }
+  for (const [day, publishedAt] of [
+    ['2025-01-02', '2025-01-03T13:00:00Z'],
+    ['2025-07-01', '2025-07-02T12:00:00Z']
+  ]) {
+    const source = ledger(day, publishedAt);
+    const immediatelyBefore = new Date(Date.parse(publishedAt) - 1).toISOString();
+    assert.equal(select(day, immediatelyBefore, source).reason, 'not-yet-published');
+    assert.equal(select(day, publishedAt, source).status, 'available');
+  }
+});
 test('no proof of vintage, only a revision or expired coverage gives no value', () => {
   assert.equal(select(on, initial).reason, 'history-unavailable');
   for (const a of [{ versions: [h.versions[0]] }, { completeThrough: initial }, { versions: [] }]) {
