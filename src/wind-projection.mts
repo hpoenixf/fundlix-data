@@ -1,4 +1,4 @@
-import { fundObservation, decimalPattern } from './fund-observation.mts';
+import { asiaDay, fundObservation, decimalPattern } from './fund-observation.mts';
 import { check, label } from './research-profile.mts';
 import { range } from './disclosures.mts';
 import { object } from './input.mts';
@@ -77,9 +77,10 @@ export function mapWindCloses(
     );
     seen.set(date, close);
   }
+  const unconfirmedCloseDays: string[] = [];
   const observations = dates.map((observedOn) => {
     const close = seen.get(observedOn);
-    return fundObservation({
+    const observation = fundObservation({
       fund: {
         market: windCode.endsWith('.SH') ? 'SSE' : 'SZSE',
         code: windCode.slice(0, 6),
@@ -102,8 +103,16 @@ export function mapWindCloses(
           identityConfirmation === 'response-column' ? 'verified-response' : 'request-only'
       }
     });
+    // Projection @1 carries a trading date and a bar, but no finalization event.
+    // Validate the supplied price and timestamps before withholding a same-day bar.
+    if (observation.value !== null && observedOn === asiaDay(Date.parse(observation.retrievedAt))) {
+      unconfirmedCloseDays.push(observedOn);
+      return { ...observation, value: null, status: 'missing' as const };
+    }
+    return observation;
   });
   return {
+    ...(unconfirmedCloseDays.length ? { unconfirmedCloseDays } : {}),
     status: observations.some((r) => r.value !== null) ? 'available' : 'missing',
     currencySource,
     observations
