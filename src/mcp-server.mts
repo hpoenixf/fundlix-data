@@ -153,6 +153,19 @@ const sofrDescriptor = {
   ]
 };
 
+// Same dataset and vintage contract. A local ledger is never a permission to fetch a rate.
+const offlineSofrDescriptor = {
+  ...sofrDescriptor,
+  title: 'SOFR from a supplied publication history',
+  description: 'Offline replay at a required asOf cutoff. Without a supplied history no rate is returned. A live effective-day lookup requires --public-sofr.',
+  provider: 'caller-supplied',
+  fields: ['series', 'unit', 'observedOn', 'asOf', 'status', 'value', 'version', 'source', 'identityEvidence'],
+  series: sofrDescriptor.series.map(series => ({
+    ...series,
+    exampleQuery: { ...series.exampleQuery, asOf: '2025-01-03T13:00:00Z' }
+  }))
+};
+
 const cpiId = 'reference-statistics.cpi-u';
 const cpiDescriptor = {
   id: cpiId,
@@ -357,7 +370,6 @@ async function queryTool(raw: unknown, context: ServerContext, beginPublicRead: 
   const selected = descriptor(args.dataset, context);
   const query = args.query;
   if (selected.id === sofrId) {
-    if (!context.publicSofr) return fail('PUBLIC_SOFR_NOT_ENABLED');
     if (
       args.from !== undefined ||
       args.cursor !== undefined ||
@@ -384,6 +396,7 @@ async function queryTool(raw: unknown, context: ServerContext, beginPublicRead: 
       };
     }
     if (request.history !== undefined) return fail('INVALID_QUERY');
+    if (!context.publicSofr) return fail('PUBLIC_SOFR_NOT_ENABLED');
     const result = await context.readSofrImpl(request.on, { signal: beginPublicRead() });
     const available = result.status === 'available';
     return {
@@ -515,7 +528,7 @@ export function startMcpServer(
   const publicSofr = options.publicSofr ?? false;
   const publicCpiU = options.publicCpiU ?? false;
   const context: ServerContext = {
-    descriptors: [...fundDescriptor, ...(publicSofr ? [sofrDescriptor] : []), ...(publicCpiU ? [cpiDescriptor] : [])],
+    descriptors: [...fundDescriptor, publicSofr ? sofrDescriptor : offlineSofrDescriptor, ...(publicCpiU ? [cpiDescriptor] : [])],
     readCpiUImpl: options.readCpiUImpl ?? readCpiU,
     readSofrImpl: options.readSofrImpl ?? readSofr,
     publicSofr
@@ -591,7 +604,9 @@ export function startMcpServer(
           break;
         case 'tools/list': {
           const tools = structuredClone(toolDefinitions);
-          if (publicSofr) tools[2].description += ' SOFR takes an effective date (on), not a fund identity.';
+          tools[2].description += publicSofr
+            ? ' SOFR takes an effective date (on), not a fund identity.'
+            : ' SOFR replays caller-supplied history with an effective date (on) and a required asOf cutoff; no network lookup.';
           if (publicCpiU) tools[2].description += ' CPI-U takes a calendar month (YYYY-MM), not a fund identity.';
           const queryToolSchema = tools[2].inputSchema as { properties: Record<string, unknown> };
           (queryToolSchema.properties.dataset as { enum: string[] }).enum = context.descriptors.map(
@@ -601,8 +616,9 @@ export function startMcpServer(
           (describeSchema.properties.id as { enum: string[] }).enum = context.descriptors.map(
             (entry) => entry.id as string
           );
-          const query = queryToolSchema.properties.query as { oneOf: unknown[] };
-          query.oneOf = query.oneOf.filter((_, index) => index === 0 || (index === 1 && publicSofr) || (index === 2 && publicCpiU));
+          const query = queryToolSchema.properties.query as { oneOf: { required: string[] }[] };
+          if (!publicSofr) query.oneOf[1].required.push('asOf');
+          if (!publicCpiU) query.oneOf.pop();
           // Read-only and external-reach hints are protocol metadata, not a
           // permission grant. Each public opt-in reaches only its declared official provider.
           // Keep the pre-annotation protocol’s descriptor shape unchanged.
