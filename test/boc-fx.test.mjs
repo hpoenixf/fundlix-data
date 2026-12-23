@@ -22,6 +22,12 @@ test('single fixed, credential-free read preserves exact date, direction, source
   assert.equal(result.status, 'available');
   assert.equal(result.value, '1.2300');
   assert.equal(result.unit, 'CAD per 1 USD');
+  assert.equal(result.baseCurrency, 'USD');
+  assert.equal(result.quoteCurrency, 'CAD');
+  assert.equal(result.requestedOn, date);
+  assert.equal(result.source.series, 'FXUSDCAD');
+  assert.equal(result.source.terms, 'https://www.bankofcanada.ca/terms/');
+  assert.ok(Number.isFinite(Date.parse(result.retrievedAt)));
   assert.equal(result.observedOn, date);
   assert.equal(result.source.publisher, 'Bank of Canada');
 });
@@ -31,6 +37,7 @@ test('never substitutes a previous rate or accepts malformed, duplicate, wrong-s
   assert.equal(missing.status, 'not-reported');
   assert.equal(missing.observedOn, null);
   assert.equal(missing.value, null);
+  assert.ok(Number.isFinite(Date.parse(missing.retrievedAt)), 'read succeeded but no exact-day observation');
   for (const x of [
     { observations: [{ ...row, d: '2025-09-30' }] },
     { observations: [row, row] },
@@ -43,13 +50,17 @@ test('never substitutes a previous rate or accepts malformed, duplicate, wrong-s
     assert.equal(result.status, 'unavailable');
     assert.equal(result.value, null);
   }
-  let calls = 0;
-  const denied = await read(date, async () => {
-    calls++;
-    return new Response(null, { status: 429 });
-  });
-  assert.equal(denied.status, 'rate-limited');
-  assert.equal(calls, 1);
+  for (const [transport, status] of [
+    [() => new Response(null, { status: 429 }), 'rate-limited'],
+    [() => new Response(null, { status: 503 }), 'unavailable'],
+    [() => { throw new Error('offline fixture'); }, 'unavailable']
+  ]) {
+    let calls = 0;
+    const failed = await read(date, async () => { calls++; return transport(); });
+    assert.equal(calls, 1, 'failed read is not retried');
+    assert.equal(failed.status, status);
+    assert.deepEqual([failed.value, failed.observedOn, failed.retrievedAt], [null, null, null]);
+  }
   await assert.rejects(
     read('2025-02-30', async () => {
       throw Error('unreachable');
