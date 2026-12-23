@@ -20,7 +20,17 @@ export async function readCpiU(month: string, options: ReferenceOptions = {}) {
     )
       return failure('invalid-response');
     const rows = list[0].data;
-    if (!rows.every(object)) return failure('invalid-response');
+    if (
+      !rows.every(
+        (row) =>
+          object(row) &&
+          typeof row.year === 'string' &&
+          fundDay(row.year + '-01-01') &&
+          typeof row.period === 'string' &&
+          /^M(?:0[1-9]|1[0-3])$/.test(row.period)
+      )
+    )
+      return failure('invalid-response');
     const matches = rows.filter(
       (row) => row.year === month.slice(0, 4) && row.period === 'M' + month.slice(5)
     );

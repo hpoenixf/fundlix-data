@@ -213,6 +213,33 @@ test('CPI-U selects a month across years and excludes annual averages and duplic
   await assert.rejects(readCpiU('2025-13', input([])), { code: 'FUND_DATA_INVALID_DATE' });
 });
 
+test('CPI-U rejects malformed month identities instead of claiming verified absence', async (t) => {
+  const input = (data) => options({ status: 'REQUEST_SUCCEEDED', Results: { series: [{ seriesID: 'CUUR0000SA0', data }] } });
+  const row = { year: '2025', period: 'M01', value: '310.010' };
+  for (const [name, rows] of [
+    ['empty row', [{}]],
+    ['numeric year', [{ ...row, year: 2025 }]],
+    ['impossible year', [{ ...row, year: '0000' }]],
+    ['invalid month', [{ ...row, period: 'M14' }]],
+    ['un-padded month', [{ ...row, period: 'M1' }]],
+    ['malformed unrelated row', [row, { ...row, year: '2024', period: 'M00' }]]
+  ]) {
+    await t.test(name, async () => {
+      const result = await readCpiU('2025-01', input(rows));
+      assert.equal(result.status, 'invalid-response');
+      assert.equal(result.value, null);
+      assert.equal(result.observedMonth, null);
+      assert.equal(result.retrievedAt, null);
+    });
+  }
+  for (const rows of [[], [{ ...row, period: 'M13' }], [{ ...row, year: '2024' }]]) {
+    const result = await readCpiU('2025-01', input(rows));
+    assert.equal(result.status, 'missing');
+    assert.equal(result.value, null);
+    assert.ok(result.retrievedAt);
+  }
+});
+
 test('tolerance must be explicit and the absolute USD difference is never rounded away', async () => {
   const transport = {
     alphaVantageKey: secret,
