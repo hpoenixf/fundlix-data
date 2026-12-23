@@ -64,3 +64,36 @@ test('cancellation while reading a provider 400 body is not a historical missing
   assert.equal(ordinary.status, 'missing');
   assert.ok(ordinary.retrievedAt);
 });
+
+for (const mode of ['range', 'redirect']) {
+  for (const status of [200, 400]) {
+    test('reference HTTP ' + mode + ' ' + status + ' is not evidence', async () => {
+      let pulled = false;
+      let cancelled = false;
+      const payload = status === 200
+        ? { refRates: [{ type: 'SOFR', effectiveDate: day, percentRate: 4.25 }] }
+        : noData;
+      const response = new Response(new ReadableStream({
+        pull(stream) {
+          pulled = true;
+          stream.enqueue(new TextEncoder().encode(JSON.stringify(payload)));
+          stream.close();
+        },
+        cancel() { cancelled = true; }
+      }, { highWaterMark: 0 }), {
+        status,
+        headers: mode === 'range' ? { 'Content-Range': 'bytes 0-9/1000' } : {}
+      });
+      if (mode === 'redirect') Object.defineProperty(response, 'redirected', { value: true });
+      const options = { fetchImpl: async () => response };
+      const result = status === 200
+        ? await readSofr(day, options)
+        : await readUsClose('twelvedata', 'SPY', day, { ...options, apiKey: 'synthetic-fixture' });
+      assert.equal(result.status, 'invalid-response');
+      assert.equal(result.value, null);
+      assert.equal(result.retrievedAt, null);
+      assert.equal(pulled, false);
+      assert.equal(cancelled, true);
+    });
+  }
+}
