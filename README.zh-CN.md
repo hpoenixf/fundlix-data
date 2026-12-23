@@ -6,6 +6,8 @@
 
 面向研究的只读数据接口。把数值、指标、来源和日期一并保存：单位净值、累计净值、复权净值和场内收盘价不是一回事。无 Fundlix Runtime、界面、账户、PostgreSQL 或模型依赖。安装后直接运行离线样例，无需申请密钥。
 
+1.6.2 的 [MCP 样例目录](MCP.md)会直接给出可离线执行的带日期查询。[Alpaca 历史日线查询](CONNECT.zh-CN.md#130--alpaca-basic-历史日线)失败时，也能分清是本地没有可用凭据，还是供应商拒绝了请求。
+
 1.6.0 的 MCP 客户端可单独启用免密钥的 CPI-U 月度指数查询。本版也会拒绝失效的分页游标、格式错误的 Wind 行，以及误标为当日修订的后续 SOFR 重算。详见[变更记录](CHANGELOG.md)。
 
 1.5.0 扩充离线数据源入口和 MCP 只读能力声明，强化取消与超时、公布时间和冲突披露的处理。验证范围和限制见[变更记录](CHANGELOG.md)。
@@ -25,7 +27,7 @@ npm install --save-exact --ignore-scripts @fundlix/data@latest
 ./node_modules/.bin/fundlix-data
 ```
 
-要复现固定版本，改用 `npm install --save-exact --ignore-scripts @fundlix/data@1.6.1`。安装需要访问 npm，演示不联网。若 1.6.1 尚未发布，请构建当前源码并安装本地 tarball。
+要复现固定版本，改用 `npm install --save-exact --ignore-scripts @fundlix/data@1.6.2`。安装需要访问 npm，演示不联网。若 1.6.2 尚未发布，请构建当前源码并安装本地 tarball。
 
 样例查到的是 2028-02-29 的**合成单位净值 `1.2345`**。请同时核对指标、观察日期和来源：同一份样例中的收盘价不能当作单位净值。这个命令没有访问行情供应商，也没有验证你的商业数据授权。
 
