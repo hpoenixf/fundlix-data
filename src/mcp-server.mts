@@ -3,7 +3,7 @@ import { createInterface } from 'node:readline';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { object } from './input.mts';
-import { fundHistoryMetrics, fundObservation, selectFundHistory, selectFundObservation } from './fund-observation.mts';
+import { FundQueryDateError, fundHistoryMetrics, fundObservation, selectFundHistory, selectFundObservation } from './fund-observation.mts';
 import { selectSofrAsOf } from './sofr-history.mts';
 import { readSofr } from './us-rates.mts';
 import { readCpiU } from './us-cpi.mts';
@@ -607,14 +607,23 @@ export function startMcpServer(
     } catch (error) {
       if (request.method === 'tools/call') {
         const message = error instanceof Error ? error.message : 'DATA_READ_FAILED';
+        const content = [{ type: 'text', text: message }];
+        const diagnostic = error instanceof FundQueryDateError
+          ? { field: error.field, reason: error.reason }
+          : undefined;
+        if (diagnostic) {
+          content.push({ type: 'text', text: diagnostic.reason === 'before-observation-date'
+            ? 'query.knownBy precedes query.on. Check the observation day against the requested cutoff.'
+            : `${diagnostic.field} must be a real calendar date in YYYY-MM-DD format.` });
+        }
         reply(
           {
             jsonrpc: '2.0',
             id: request.id,
             result: {
-              content: [{ type: 'text', text: message }],
+              content,
               isError: true,
-              structuredContent: { error: message }
+              structuredContent: diagnostic ? { error: message, diagnostic } : { error: message }
             }
           },
           output
