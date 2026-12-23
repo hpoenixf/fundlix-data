@@ -262,3 +262,33 @@ test('a synthetic offshore holiday leaves a gap even when the local market is op
     assert.equal(gap.observation, null);
   }
 });
+
+test('exact-date NAV CLI explains an absent row without claiming the fund lacks full history', () => {
+  const rows = ['2025-03-03', '2025-03-05', '2025-03-06'].map((day, i) => ({
+    nav_date: Date.parse(day + 'T00:00:00+08:00'), unit_nav: i === 2 ? null : 1.25
+  }));
+  for (const [on, items, status, reason, hint] of [
+    ['2024-01-02', rows, 'missing', 'no-exact-observation', true],
+    ['2025-03-04', rows, 'missing', 'no-exact-observation', true],
+    ['2025-03-03', [], 'missing', 'no-exact-observation', true],
+    ['2025-03-06', rows, 'missing', 'provider-state', false],
+    ['2025-03-03', rows, 'available', null, false]
+  ]) {
+    const stub = `let calls=0; process.once('exit',()=>{if(calls!==1)process.exitCode=99;});
+      globalThis.fetch=async url=>{calls++;
+      if(url.searchParams.get('range') !== 'month')process.exit(98);
+      return Response.json({code:0,data:{item:${JSON.stringify(items)}}});};`;
+    const r = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(stub),
+      'src/cli.mts', 'hithink-nav', '--live', '009999.SYN', 'A', on, 'CNY'],
+      { encoding:'utf8', env:{HITHINK_FINANCE_API_KEY:'synthetic'} });
+    assert.equal(r.status, status === 'available' ? 0 : 1, r.stderr);
+    assert.equal(r.stderr, '');
+    const report = JSON.parse(r.stdout);
+    assert.equal(report.status, status);
+    assert.equal(report.reason, reason);
+    if (hint) {
+      assert.equal(report.observation, null);
+      assert.match(report.nextStep ?? '', /month.*not.*full history/i);
+    } else assert.equal(report.nextStep, undefined);
+  }
+});
