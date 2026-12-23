@@ -603,6 +603,43 @@ test('CLI and stdio agree on the same dated NAV, missing day and invalid date', 
   }
 });
 
+test('stdio identifies invalid fund query dates without changing codes or leaking caller input', async () => {
+  const server = startServer();
+  try {
+    await server.request(1, 'initialize', {
+      protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'date-diagnostics', version: '1' }
+    });
+    let id = 1;
+    for (const dataset of ['fund-observations.sample', 'fund-observations.local']) {
+      const read = async (overrides) => (await server.request(++id, 'tools/call', {
+        name: 'query_data', arguments: { dataset, query: { ...query, ...overrides },
+          ...(dataset.endsWith('.local') ? { observations: [] } : {}) }
+      })).result;
+      for (const [overrides, field, reason] of [
+        [{ on: '2028-02-30' }, 'query.on', 'invalid-calendar-date'],
+        [{ knownBy: 'private-invalid-input' }, 'query.knownBy', 'invalid-calendar-date'],
+        [{ knownBy: '2028-02-28' }, 'query.knownBy', 'before-observation-date']
+      ]) {
+        const result = await read(overrides);
+        assert.equal(result.isError, true);
+        assert.deepEqual(result.structuredContent, { error: 'FUND_DATA_INVALID_CONTRACT', diagnostic: { field, reason } });
+        assert.equal(result.content[0].text, 'FUND_DATA_INVALID_CONTRACT');
+        assert.ok(result.content[1].text.includes(field));
+        assert.ok(!JSON.stringify(result).includes(Object.values(overrides)[0]));
+      }
+      const generic = await read({ fund: { ...query.fund, code: 'invalid' } });
+      assert.deepEqual(generic.structuredContent, { error: 'FUND_DATA_INVALID_CONTRACT' });
+      assert.equal(generic.content.length, 1);
+      const missing = await read({ on: '2028-03-02', knownBy: '2028-03-02' });
+      assert.ok(!missing.isError);
+      assert.equal(missing.structuredContent.status, 'missing');
+      assert.equal(missing.structuredContent.observation, null);
+    }
+  } finally {
+    server.child.kill();
+  }
+});
+
 test('native clients can send tools/call request metadata without loosening tool arguments', async () => {
   const server = startServer();
   try {

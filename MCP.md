@@ -44,6 +44,8 @@ The query has the shape `{ "fund": { "market": "SSE", "code": "510300", "shareCl
 
 Every fund-observation result retains the selected observation's original date, publication date, retrieval time, basis, unit, currency, value, provider, source reference and identity evidence. Values are decimal strings. A known-by cutoff hides an observation published later or with unknown publication date. The server does not carry values across gaps, mix fund identities or substitute metrics.
 
+For a fund query with an impossible date (for example, February 30), do not retry it as missing market data. Builds with date diagnostics keep `FUND_DATA_INVALID_CONTRACT` as the first text block and `structuredContent.error`; the optional `structuredContent.diagnostic` names `query.on` or `query.knownBy` and gives `invalid-calendar-date` or `before-observation-date`. Check the two requested dates rather than silently moving a cutoff. A valid date with no matching row still returns `status: "missing"` and `observation: null`, not a tool error. The pinned npm 1.6.3 does not supply these field hints.
+
 Errors are returned as MCP tool errors with stable messages such as `LOCAL_OBSERVATIONS_REQUIRED`, `UNKNOWN_DATASET`, `INVALID_CURSOR`, or the underlying Fundlix validation code. There is no live provider access by default; the explicitly enabled SOFR and CPI-U options are the only exceptions. Existing CLI commands and library functions keep their separate authorization and network behavior.
 
 ### Public CPI-U

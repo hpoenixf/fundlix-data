@@ -173,15 +173,26 @@ export function fundObservation(raw: unknown) {
 function sameIdentity(a: FundIdentity, b: FundIdentity) {
   return a.market === b.market && a.code === b.code && a.shareClass === b.shareClass;
 }
+// Keep the public error code/message stable; MCP can identify query-date failures
+// without guessing from, or echoing, the caller's input.
+export class FundQueryDateError extends FundDataError {
+  readonly field: 'query.on' | 'query.knownBy';
+  readonly reason: 'invalid-calendar-date' | 'before-observation-date';
+  constructor(field: FundQueryDateError['field'], reason: FundQueryDateError['reason']) {
+    super('FUND_DATA_INVALID_CONTRACT');
+    this.field = field;
+    this.reason = reason;
+  }
+}
 export function fundQuery(raw: unknown) {
   const x = exact(raw, key.query);
   const fund = fundIdentity(x.fund);
-  if (
-    !metric(x.metric) ||
-    !fundDay(x.on) ||
-    (x.knownBy !== null && (!fundDay(x.knownBy) || x.knownBy < x.on))
-  )
-    return bad();
+  if (!metric(x.metric)) return bad();
+  if (!fundDay(x.on)) throw new FundQueryDateError('query.on', 'invalid-calendar-date');
+  if (x.knownBy !== null) {
+    if (!fundDay(x.knownBy)) throw new FundQueryDateError('query.knownBy', 'invalid-calendar-date');
+    if (x.knownBy < x.on) throw new FundQueryDateError('query.knownBy', 'before-observation-date');
+  }
   return { fund, metric: x.metric, on: x.on, knownBy: x.knownBy };
 }
 // Validate each row once. An index is useful for a date range and keeps the single-day
