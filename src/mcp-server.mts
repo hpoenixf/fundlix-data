@@ -147,7 +147,8 @@ const sofrDescriptor = {
       currency: null,
       basis: 'effective-day',
       revision: '1',
-      query: { metric: 'rates.sofr' }
+      query: { metric: 'rates.sofr' },
+      exampleQuery: { metric: 'rates.sofr', on: '2025-01-02' }
     }
   ]
 };
