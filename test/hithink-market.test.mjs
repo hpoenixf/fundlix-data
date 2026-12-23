@@ -91,3 +91,39 @@ test('only approved GET paths can receive a key and conflicting envelope identit
   );
   assert.equal(calls, 2);
 });
+
+for (const mode of ['range', 'redirect', 'cancelled', 'ordinary']) {
+  test('HiThink transport ' + mode + ' response is classified before body read when needed', async () => {
+    const controller = new AbortController();
+    let pulled = false;
+    let cancelled = false;
+    const response = new Response(new ReadableStream({
+      pull(stream) {
+        pulled = true;
+        stream.enqueue(new TextEncoder().encode(JSON.stringify({ code: 0, data })));
+        stream.close();
+      },
+      cancel() { cancelled = true; }
+    }, { highWaterMark: 0 }), {
+      status: 200,
+      headers: mode === 'range' ? { 'Content-Range': 'bytes 0-10/1000' } : {}
+    });
+    if (mode === 'redirect') Object.defineProperty(response, 'redirected', { value: true });
+    const result = await read({
+      ...options,
+      signal: controller.signal,
+      fetchImpl: async () => {
+        if (mode === 'cancelled') controller.abort();
+        return response;
+      }
+    });
+    if (mode === 'ordinary') {
+      assert.equal(result.status, 'available');
+      assert.equal(pulled, true);
+    } else {
+      assert.equal(result.status, mode === 'cancelled' ? 'cancelled' : 'invalid-response');
+      assert.equal(pulled, false);
+      assert.equal(cancelled, true);
+    }
+  });
+}
