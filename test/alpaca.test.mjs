@@ -114,6 +114,34 @@ test('each half of the read-only credential pair is rejected before reaching the
   assert.equal(calls, 0);
 });
 
+test('an impossible date never prompts for a key, including between UTC and New York midnight', async (t) => {
+  // The UTC calendar is June 13, but June 12 is not yet a completed New York day.
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2025-06-13T02:00:00Z') });
+  let calls = 0;
+  const fetchImpl = async () => { calls++; throw Error('unexpected request'); };
+  for (const pair of [{}, { keyId: 'test-id' }, { secret: 'test-secret' }, credentials]) {
+    for (const on of ['2025-06-12', '2025-06-13']) {
+      const result = await readAlpacaClose('IVV', on, { ...pair, fetchImpl });
+      assert.equal(result.reason, 'historical-only');
+      assert.equal(result.status, 'missing');
+      assert.equal(result.value, null);
+      assert.equal(result.retrievedAt, null);
+    }
+  }
+  const historical = await readAlpacaClose('IVV', '2025-06-11', { fetchImpl });
+  assert.equal(historical.reason, 'credentials-required');
+  assert.equal(calls, 0);
+  const cli = spawnSync(process.execPath,
+    ['src/cli.mts', 'us-close', '--live', 'alpaca', 'IVV', '2099-01-01'],
+    { encoding: 'utf8', env: {} });
+  assert.equal(cli.status, 1);
+  assert.equal(cli.stderr, '');
+  const report = JSON.parse(cli.stdout);
+  assert.equal(report.reason, 'historical-only');
+  assert.match(report.nextStep, /completed New York calendar day/);
+  assert.doesNotMatch(report.nextStep, /KEY|credential/i);
+});
+
 test('ambiguous or paginated bars fail closed rather than returning the first close', async () => {
   const row = { t: day + 'T04:00:00Z', c: 10.25 };
   for (const response of [

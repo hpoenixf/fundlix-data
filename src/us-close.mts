@@ -179,10 +179,7 @@ export async function readAlpacaClose(
     timezone: 'America/New_York',
     source: 'https://docs.alpaca.markets/us/reference/stockbarsingle-1'
   } as const;
-  const { keyId, secret } = options;
   const eastern = new Intl.DateTimeFormat('sv-SE', { timeZone: base.timezone });
-  if (!hasKey(keyId) || !hasKey(secret))
-    return { ...base, timestamp: null, ...dated(on, failure('forbidden')), reason: 'credentials-required' as const };
   if (on >= eastern.format(new Date()))
     return {
       ...base,
@@ -191,6 +188,9 @@ export async function readAlpacaClose(
       retrievedAt: null,
       reason: 'historical-only'
     };
+  const { keyId, secret } = options;
+  if (!hasKey(keyId) || !hasKey(secret))
+    return { ...base, timestamp: null, ...dated(on, failure('forbidden')), reason: 'credentials-required' as const };
   const url = new URL('https://data.alpaca.markets/v2/stocks/' + symbol + '/bars');
   // Both endpoints are inclusive. US daily bars start at midnight Eastern.
   url.search = new URLSearchParams({
