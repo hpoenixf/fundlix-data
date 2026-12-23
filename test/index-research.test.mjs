@@ -158,6 +158,42 @@ test('FX preserves original direction, scaling and gaps including delayed disclo
     ['USD', 'CNY', true]
   );
 });
+test('fund conversion requires the disclosed rate-type label without guessing aliases', () => {
+  const rate = { ...rates[0], usage: 'fund-conversion' };
+  const query = { ...fxQuery, usage: rate.usage };
+  const select = (q, rows) => readFxSeries(q, rows).days.at(-1);
+  for (const [required, quoted] of [
+    ['closing-mid', 'central-parity'],
+    ['manager-source-A', 'provider-source-B'],
+    ['published-mid', 'Published-Mid']
+  ]) {
+    // Isolate rate type: currency pair, scale, fixing time and zone are the same.
+    const q = { ...query, rateType: quoted, profile: { ...profile, fx: { ...profile.fx, rateType: required } } };
+    const observation = { ...rate, fixing: profile.fx.fixing, rateType: quoted };
+    const later = { ...observation, disclosedOn: '2026-02-02', revision: 'v2', value: 703 };
+    const original = select(q, [observation, later]);
+    assert.equal(original.status, 'missing');
+    assert.equal(original.row, null);
+    assert.deepEqual(original.history, [observation]);
+    const revised = select({ ...q, knownBy: later.disclosedOn }, [observation, later]);
+    assert.equal(revised.row, null);
+    assert.deepEqual(revised.history, [later, observation]);
+    assert.equal(select(q, [observation, { ...observation, revision: 'other' }]).status, 'ambiguous');
+    const blank = { ...observation, value: null };
+    assert.deepEqual(select(q, [blank]).row, blank);
+    const compatible = { ...observation, rateType: required };
+    assert.deepEqual(select({ ...q, rateType: required }, [compatible]).row, compatible);
+  }
+  for (const usage of ['reference', 'unknown']) {
+    const observation = { ...rates[0], usage };
+    assert.deepEqual(select({ ...fxQuery, usage }, [observation]).row, observation);
+  }
+  for (const fx of [null, { ...profile.fx, rateType: null }]) {
+    const unknown = { ...query, profile: { ...profile, fx } };
+    assert.deepEqual(select(unknown, [rate]).row, rate);
+  }
+});
+
 const pe = (patch) => readCsi300PE({ knownBy: '2026-01-15', calendar, observations, ...patch });
 test('CSI 300 requires calendar confirmation through month end and preserves negative values', () => {
   const r = pe({});

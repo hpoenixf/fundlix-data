@@ -180,6 +180,17 @@ export function readFxSeries(
         label(r.fixing) &&
         (r.value === null || r.value > 0)
     );
+  const days = timeline(query, chosen);
+  // Use the same exact label as the row selector; missing rules and aliases
+  // do not establish that the underlying economic rates differ.
+  const required = p.fx?.rateType;
+  if (query.usage === 'fund-conversion' && required != null && required !== query.rateType) {
+    for (const day of days) {
+      if (day.status !== 'available') continue;
+      day.status = 'missing';
+      day.row = null; // Preserve the unmodified, as-of source history.
+    }
+  }
   const b = p.benchmark;
   return {
     profile: p,
@@ -187,6 +198,6 @@ export function readFxSeries(
     disclosedCurrency: b?.currency ?? null,
     alreadyConverted: b?.alreadyConverted ?? null,
     hedgeDisclosure: b?.hedgeDisclosure ?? null,
-    days: timeline(query, chosen)
+    days
   };
 }
