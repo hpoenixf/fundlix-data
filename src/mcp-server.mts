@@ -348,7 +348,7 @@ function callerRows(rows: unknown[]) {
   });
 }
 
-async function queryTool(raw: unknown, context: ServerContext) {
+async function queryTool(raw: unknown, context: ServerContext, beginPublicRead: () => AbortSignal) {
   const args = inputFields(
     raw,
     ['dataset', 'query', 'observations', 'from', 'limit', 'cursor'],
@@ -384,7 +384,7 @@ async function queryTool(raw: unknown, context: ServerContext) {
       };
     }
     if (request.history !== undefined) return fail('INVALID_QUERY');
-    const result = await context.readSofrImpl(request.on);
+    const result = await context.readSofrImpl(request.on, { signal: beginPublicRead() });
     const available = result.status === 'available';
     return {
       schemaVersion: 'fundlix-reference-rate-observation@1',
@@ -417,7 +417,7 @@ async function queryTool(raw: unknown, context: ServerContext) {
     const request = inputFields(query, ['metric', 'month'], ['metric', 'month']);
     if (request.metric !== 'statistics.cpi-u' || typeof request.month !== 'string' || !fundDay(request.month + '-01'))
       return fail('INVALID_QUERY');
-    const result = await context.readCpiUImpl(request.month);
+    const result = await context.readCpiUImpl(request.month, { signal: beginPublicRead() });
     return {
       schemaVersion: 'fundlix-reference-index-observation@1',
       query: { metric: 'statistics.cpi-u', month: request.month },
@@ -461,7 +461,7 @@ function toolResult(value: unknown) {
   return { content: [{ type: 'text', text: JSON.stringify(value) }], structuredContent: value };
 }
 
-async function callTool(raw: unknown, context: ServerContext) {
+async function callTool(raw: unknown, context: ServerContext, beginPublicRead: () => AbortSignal) {
   // MCP request metadata belongs to the protocol envelope, not tool arguments.
   // We do not send progress updates, so accept this optional object without using it.
   const args = inputFields(raw, ['name', 'arguments', '_meta'], ['name']);
@@ -488,7 +488,7 @@ async function callTool(raw: unknown, context: ServerContext) {
       return toolResult(descriptor(input.id, context));
     }
     case 'query_data':
-      return toolResult(await queryTool(toolArgs, context));
+      return toolResult(await queryTool(toolArgs, context, beginPublicRead));
     default:
       return fail('UNKNOWN_TOOL');
   }
@@ -522,6 +522,7 @@ export function startMcpServer(
   };
   const output = options.output ?? process.stdout;
   const input = createInterface({ input: options.input ?? process.stdin, crlfDelay: Infinity });
+  const pendingReads = new Map<string | number, AbortController>();
   let negotiatedProtocol: string | undefined;
   input.on('line', async (line) => {
     if (Buffer.byteLength(line) > 512 * 1024) {
@@ -542,13 +543,31 @@ export function startMcpServer(
     const request = rawRequest as JsonRpcRequest;
     if (
       request.jsonrpc !== '2.0' ||
-      typeof request.method !== 'string' ||
-      (Object.hasOwn(request, 'id') && !validRequestId(request.id))
+      typeof request.method !== 'string'
     ) {
       reply(errorResponse(request.id, -32600, 'Invalid request'), output);
       return;
     }
-    if (request.id === undefined) return;
+    if (request.id === undefined) {
+      if (request.method === 'notifications/cancelled' && object(request.params)) {
+        const { requestId, reason } = request.params;
+        if (validRequestId(requestId) && (reason === undefined || typeof reason === 'string')) {
+          pendingReads.get(requestId)?.abort();
+        }
+      }
+      return;
+    }
+    const id = request.id;
+    if (!validRequestId(id) || pendingReads.has(id)) {
+      reply(errorResponse(null, -32600, 'Invalid request'), output);
+      return;
+    }
+    let read: AbortController | undefined;
+    const beginPublicRead = () => {
+      read = new AbortController();
+      pendingReads.set(id, read);
+      return read.signal;
+    };
     try {
       let result: unknown;
       switch (request.method) {
@@ -601,14 +620,15 @@ export function startMcpServer(
           break;
         }
         case 'tools/call':
-          result = await callTool(request.params, context);
+          result = await callTool(request.params, context, beginPublicRead);
           break;
         default:
           reply(errorResponse(request.id, -32601, 'Method not found'), output);
           return;
       }
-      reply({ jsonrpc: '2.0', id: request.id, result }, output);
+      if (!read?.signal.aborted) reply({ jsonrpc: '2.0', id, result }, output);
     } catch (error) {
+      if (read?.signal.aborted) return;
       if (request.method === 'tools/call') {
         const message = error instanceof Error ? error.message : 'DATA_READ_FAILED';
         const content = [{ type: 'text', text: message }];
@@ -635,6 +655,8 @@ export function startMcpServer(
       } else {
         reply(errorResponse(request.id, -32602, 'Invalid params'), output);
       }
+    } finally {
+      if (read) pendingReads.delete(id);
     }
   });
 }
