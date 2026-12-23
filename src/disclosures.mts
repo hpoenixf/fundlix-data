@@ -116,6 +116,7 @@ export function readFundSeries(
       benchmarkAvailable &&
         l.id === b.id &&
         l.basis === b.basis &&
+        (b.currency === null || l.currency === b.currency) &&
         l.unit === 'points' &&
         label(l.currency) &&
         /^[A-Z]{3}$/.test(l.currency)

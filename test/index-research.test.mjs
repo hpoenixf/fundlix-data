@@ -46,6 +46,31 @@ test('full calendar year preserves raw values, event units and separate missing 
   );
   assert.throws(() => readFundSeries(year, [], [{ ...levels[0], id: profile.trackingIndex }]));
 });
+test('benchmark points cannot silently change the disclosed index currency', () => {
+  const [usd] = levels;
+  const read = (benchmark, rows) =>
+    readFundSeries({ ...year, profile: { ...profile, benchmark } }, [], rows);
+  const cny = { ...usd, currency: 'CNY' };
+  // The same synthetic index ID and return basis do not make two currency variants comparable.
+  assert.throws(() => read(profile.benchmark, [cny]), { code: 'FUND_DATA_INVALID_CONTRACT' });
+  assert.throws(() => read(profile.benchmark, [usd, { ...levels[1], currency: 'CNY' }]),
+    { code: 'FUND_DATA_INVALID_CONTRACT' });
+
+  // The benchmark's disclosed denomination is distinct from the share class and
+  // from a benchmark's original currency before its publisher converted it.
+  const converted = { ...profile.benchmark, currency: 'CNY', originalCurrency: 'USD', alreadyConverted: true };
+  assert.throws(() => read(converted, [usd]), { code: 'FUND_DATA_INVALID_CONTRACT' });
+  for (const [contract, points] of [[profile.benchmark, usd], [converted, cny],
+    [{ ...profile.benchmark, currency: null }, usd]]) {
+    const r = read(contract, [points]);
+    const day = r.benchmark.find(({ day }) => day === points.observedOn);
+    assert.equal(day.status, 'available');
+    assert.equal(day.row.currency, points.currency);
+    assert.equal(day.row.value, points.value);
+    assert.equal(r.profile.benchmark.currency, contract.currency);
+  }
+});
+
 test('composite preserves constituents without synthesizing a benchmark', () => {
   const benchmark = {
     text: 'Demo composite',
