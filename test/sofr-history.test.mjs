@@ -41,6 +41,29 @@ test('only the published vintage can be selected, inclusive and independent of i
   assert.equal(changed.version.publishedAt, '2025-03-10T18:33:00.000Z');
   assert.equal(changed.retrievedAt, '2025-03-11T00:01:00.000Z');
 });
+test('an indicative pre-launch SOFR cannot become a published fixing via a supplied ledger', async () => {
+  // The NY Fed explicitly reports no official SOFR for March 29. The value and
+  // intraday timestamp below are synthetic, not official historical evidence.
+  const publishedAt = '2018-04-03T13:00:00Z';
+  const ledger = day => ({
+    ...h, on: day, completeThrough: publishedAt, retrievedAt: publishedAt,
+    versions: [{ ...h.versions[1], publishedAt, value: '1.80' }]
+  });
+  for (const day of ['2017-10-02', '2018-03-29', '2018-04-01']) {
+    const blind = select(day, publishedAt);
+    const supplied = await readSofr(day, { asOf: publishedAt, history: ledger(day) });
+    assert.deepEqual(supplied, blind);
+    assert.equal(supplied.status, 'missing');
+    assert.equal(supplied.reason, 'before-series-start');
+    assert.equal(supplied.value, null);
+    assert.equal(supplied.version, null);
+  }
+  const day = '2018-04-02';
+  assert.equal(select(day, publishedAt).reason, 'history-unavailable');
+  assert.equal(select(day, '2018-04-03T12:59:59Z', ledger(day)).reason, 'not-yet-published');
+  assert.equal(select(day, publishedAt, ledger(day)).identityEvidence, 'caller-supplied');
+});
+
 test('a supplied SOFR vintage cannot precede or occur on its New York effective date', async (t) => {
   const ledger = (day, publishedAt) => ({
     ...h, on: day, completeThrough: '2025-08-01T00:00:00Z', retrievedAt: '2025-08-01T01:00:00Z',
