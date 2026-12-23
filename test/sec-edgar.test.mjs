@@ -215,3 +215,76 @@ test('invalid zero-year requests never reach SEC and cannot turn into a missing 
   await refuse(f.reader.annualRevenue({ ...period, periodEnd: '0000-01-01' }), 'SEC_INVALID_PERIOD_END');
   assert.deepEqual(f.requests, []);
 });
+
+test('a SEC response arriving after its deadline cannot become evidence or a provider status', async (t) => {
+  for (const status of [200, 429]) {
+    const deadlines = [];
+    t.mock.method(AbortSignal, 'timeout', () => {
+      const controller = new AbortController();
+      deadlines.push(controller);
+      return controller.signal;
+    });
+    let calls = 0;
+    let cancelled = false;
+    let pulled = false;
+    const reader = createSecEdgarReader({
+      userAgent: ua,
+      pause: async () => {},
+      fetchImpl: async () => {
+        calls++;
+        if (calls === 2) return Response.json(companyfacts());
+        const stream = new ReadableStream({
+          pull(controller) {
+            pulled = true;
+            controller.enqueue(new TextEncoder().encode(JSON.stringify(submissions())));
+            controller.close();
+          },
+          cancel() { cancelled = true; }
+        }, { highWaterMark: 0 });
+        deadlines.at(-1).abort();
+        return new Response(stream, { status, headers: { 'content-type': 'application/json' } });
+      }
+    });
+    await assert.rejects(reader.annualRevenue(period), { code: 'SEC_UNREACHABLE' });
+    assert.equal(calls, 1);
+    assert.equal(pulled, false);
+    assert.equal(cancelled, true);
+    t.mock.restoreAll();
+  }
+});
+
+test('a delayed SEC CompanyFacts body cannot populate the cache after deadline', async (t) => {
+  const deadlines = [];
+  t.mock.method(AbortSignal, 'timeout', () => {
+    const controller = new AbortController();
+    deadlines.push(controller);
+    return controller.signal;
+  });
+  let calls = 0;
+  let cancelled = false;
+  const reader = createSecEdgarReader({
+    userAgent: ua,
+    pause: async () => {},
+    fetchImpl: async () => {
+      calls++;
+      if (calls === 1 || calls === 3) return Response.json(submissions());
+      if (calls === 4) return Response.json(companyfacts());
+      let sent = false;
+      const stream = new ReadableStream({
+        pull(controller) {
+          if (sent) { controller.close(); return; }
+          sent = true;
+          deadlines.at(-1).abort();
+          controller.enqueue(new TextEncoder().encode(JSON.stringify(companyfacts())));
+        },
+        cancel() { cancelled = true; }
+      }, { highWaterMark: 0 });
+      return new Response(stream, { headers: { 'content-type': 'application/json' } });
+    }
+  });
+  await assert.rejects(reader.annualRevenue(period), { code: 'SEC_UNREACHABLE' });
+  assert.equal(calls, 2);
+  assert.equal(cancelled, true);
+  assert.equal((await reader.annualRevenue(period)).metric.value, factRecord.val);
+  assert.equal(calls, 4);
+});
