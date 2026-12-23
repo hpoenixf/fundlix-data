@@ -132,6 +132,30 @@ try {
   const demo = invoke();
   assert.equal(demo.status, 0, demo.stderr);
   assert.equal(JSON.parse(demo.stdout).observation.source.identityEvidence, 'synthetic');
+  // The documented absolute launch tuple must work outside the npm consumer project.
+  // Keep the .bin test below as separate coverage of the project-local entry.
+  const hostCwd = mkdtempSync(join(tmpdir(), 'fundlix-mcp-host-'));
+  try {
+    const entry = join(path, 'dist/mcp-cli.mjs');
+    const crossCwd = spawnSync(process.execPath, ['--import', guard, entry], {
+      cwd: hostCwd, env: {}, encoding: 'utf8', timeout: 5000,
+      input: [
+        { jsonrpc: '2.0', id: 1, method: 'initialize', params: {
+          protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'cross-cwd', version: '1' }
+        } },
+        { jsonrpc: '2.0', id: 2, method: 'tools/list' }
+      ].map((message) => JSON.stringify(message)).join('\n') + '\n'
+    });
+    assert.equal(crossCwd.status, 0, crossCwd.error?.message ?? crossCwd.stderr);
+    const replies = new Map(crossCwd.stdout.trim().split('\n').map(line => {
+      const { id, result } = JSON.parse(line);
+      return [id, result];
+    }));
+    assert.equal(replies.get(1)?.serverInfo.version, pkg.version);
+    assert.deepEqual(replies.get(2)?.tools.map(tool => tool.name).sort(), ['describe_data', 'list_data', 'query_data']);
+  } finally {
+    rmSync(hostCwd, { recursive: true, force: true });
+  }
   const mcp = spawnSync(join(root, 'node_modules/.bin/fundlix-data-mcp'), [], {
     cwd: root,
     encoding: 'utf8',
