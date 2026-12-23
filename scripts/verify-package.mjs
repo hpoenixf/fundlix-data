@@ -164,13 +164,30 @@ try {
               }
             }
           }
+        }),
+        JSON.stringify({
+          jsonrpc: '2.0', id: 3, method: 'tools/call',
+          params: { name: 'list_data', arguments: null }
+        }),
+        JSON.stringify({
+          jsonrpc: '2.0', id: 4, method: 'tools/call',
+          params: { name: 'list_data' }
         })
       ].join('\n') + '\n'
   });
   assert.equal(mcp.status, 0, mcp.stderr);
-  const mcpResult = JSON.parse(mcp.stdout.split('\n')[1]).result.structuredContent;
+  const mcpReplies = mcp.stdout.trim().split('\n').map((line) => JSON.parse(line));
+  assert.equal(mcpReplies.length, 4);
+  const mcpById = new Map(mcpReplies.map((reply) => [reply.id, reply.result]));
+  assert.equal(mcpById.size, 4);
+  assert.equal(mcpById.get(1).serverInfo.version, pkg.version);
+  const mcpResult = mcpById.get(2).structuredContent;
   assert.equal(mcpResult.observation.value, '1.2345');
   assert.equal(mcpResult.observation.source.identityEvidence, 'synthetic');
+  assert.equal(mcpById.get(3).isError, true);
+  assert.equal(mcpById.get(3).structuredContent.error, 'INVALID_ARGUMENTS');
+  assert.equal(mcpById.get(4).structuredContent.items.length, 2);
+  assert.equal(mcpById.get(4).isError, undefined);
   const fixture = JSON.parse(invoke('--example').stdout);
   const fixtureFile = join(root, 'input.json');
   const sourceFile = join(root, 'rows.json');

@@ -558,3 +558,30 @@ test('MCP 2024-11-05 clients retain the original tool descriptor shape', async (
     server.child.kill();
   }
 });
+
+test('omitted MCP arguments are optional; explicit null is not an object', async () => {
+  const server = startServer();
+  try {
+    await server.request(1, 'initialize', {
+      protocolVersion: '2025-03-26', capabilities: {},
+      clientInfo: { name: 'arguments-test', version: '1' }
+    });
+    for (const [id, params] of [
+      [2, { name: 'list_data' }],
+      [3, { name: 'list_data', arguments: {} }]
+    ]) {
+      const { result } = await server.request(id, 'tools/call', params);
+      assert.equal(result.structuredContent.items.length, 2);
+      assert.equal(result.isError, undefined);
+    }
+    for (const [id, args] of [[4, null], [5, []], [6, false], [7, ''], [8, 0]]) {
+      const { result } = await server.request(id, 'tools/call', {
+        name: 'list_data', arguments: args
+      });
+      assert.equal(result.isError, true, 'explicit arguments must be an object');
+      assert.equal(result.structuredContent.error, 'INVALID_ARGUMENTS');
+    }
+  } finally {
+    server.child.kill();
+  }
+});
