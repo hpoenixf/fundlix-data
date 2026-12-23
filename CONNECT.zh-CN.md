@@ -133,6 +133,8 @@ This product uses the FRED® API but is not endorsed or certified by the Federal
 
 在第 1 步安装了固定版本的项目目录中，`./node_modules/.bin/fundlix-data route` 展示支持的问法，`./node_modules/.bin/fundlix-data route "同花顺场外基金单位净值"` 查询单个入口。查询不读取密钥，不发请求。不支持的问法返回 `unsupported`，退出码为 1。默认演示使用合成数据。场内收盘价不能代替场外单位净值。
 
+**想查全 A 股的成交额或涨跌家数？** 在包含此指引的版本运行 `./node_modules/.bin/fundlix-data route "今天A股全市场成交额"`，或把问题换成“今天A股全市场涨跌家数”。退出码仍为 1：没有经核实的跨市场观测值。`guidance.venuePages` 仅列沪、深、北三所的人工核对入口，不抓行情，也不授予数据使用权。先对齐交易日、盘中或收盘时点、证券范围和单位。[深交所 2025 年 12 月原表](https://docs.static.szse.cn/www/market/periodical/month/W020260107516671606751.html)把人民币元计的“股票成交金额”和“总成交金额”分列，但没把前者标作“仅 A 股”。指数涨跌同样不是上涨、下跌股票的家数。
+
 | 传给 `./node_modules/.bin/fundlix-data route` 的问法 | 入口 | 官方指引 | 执行环境变量名 |
 | --- | --- | --- | --- |
 | 沪深300指数快照能力 | owner-contract-only | https://github.com/Wind-Alice/AliceMarket/blob/ab8fa4cfc7904fa28d2a7297cd293d192eda3b5e/skills/wind-mcp-skill/references/index.md | — |

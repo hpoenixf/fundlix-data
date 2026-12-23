@@ -129,6 +129,8 @@ Check [plan coverage](https://docs.alpaca.markets/us/docs/about-market-data-api)
 
 From the project where you installed the pinned package in step 1, run `./node_modules/.bin/fundlix-data route` for the supported spellings and `./node_modules/.bin/fundlix-data route "Wind unadjusted close"` for one match. The lookup reads no keys and sends no requests. Unknown questions return `unsupported` (exit 1). The default synthetic demo is not market data. An exchange close cannot replace unit NAV.
 
+**Whole-market A-share turnover or breadth.** On a build with this guide, `./node_modules/.bin/fundlix-data route "A-share market breadth"` (or `"A-share market turnover"`) still exits 1: no verified cross-venue observation is available. The optional `guidance.venuePages` links to Shanghai, Shenzhen and Beijing for manual inspection; it does not fetch or license any quote. Match the trading date, intraday/close cutoff, A-share universe and units. For example, the [Shenzhen December 2025 report](https://docs.static.szse.cn/www/market/periodical/month/W020260107516671606751.html) labels stock turnover separately from total turnover in CNY, not as A-share-only turnover. An index move is not a count of advancing and declining stocks.
+
 | Ask with `./node_modules/.bin/fundlix-data route` | Entry | Official guide | Host variable |
 | --- | --- | --- | --- |
 | CSI 300 index snapshot capability | owner-contract-only | https://github.com/Wind-Alice/AliceMarket/blob/ab8fa4cfc7904fa28d2a7297cd293d192eda3b5e/skills/wind-mcp-skill/references/index.md | — |
