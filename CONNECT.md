@@ -9,7 +9,7 @@ Start with the question. SOFR, CPI-U and exchange rates work without an account.
 This first example uses fictional records in the package. No data key, model account or market data API is needed for the [terminal walkthrough](#1-try-one-local-observation). Or copy this into Codex or Claude Code:
 
 ```text
-Use the bundled offline example in @fundlix/data 1.5.0. What was the example unit NAV on 2028-02-29, and why can't the closing price in the same fixture substitute for it?
+Use the bundled offline example in @fundlix/data 1.6.0. What was the example unit NAV on 2028-02-29, and why can't the closing price in the same fixture substitute for it?
 Install the pinned package in a fresh directory, then run ./node_modules/.bin/fundlix-data. Read only its local fixture. Do not contact data vendors or ask me to configure a key.
 Report the value, metric, date and source type. Say explicitly that it is a synthetic example, not actual fund data.
 ```
@@ -21,7 +21,7 @@ Replace the first line with your question. Keep secrets out of the conversation.
 ```text
 Check the US ten-year Treasury yield for 2025-01-02 using the data vintage available on 2025-01-06.
 
-Help me run this one read-only task with @fundlix/data 1.5.0.
+Help me run this one read-only task with @fundlix/data 1.6.0.
 Check Node and the installed version. If absent, install that exact version in a fresh temporary directory.
 Run the offline sample and --help. Read CONNECT.md in the installed package.
 Identify the source, required rights and any keyless option. Check only whether the required variables are set.
@@ -50,7 +50,7 @@ Use Node.js 24.24.0 in an empty directory. Skip initialization in an existing pr
 ```sh
 node --version
 npm init -y
-npm install --save-exact --ignore-scripts @fundlix/data@1.5.0
+npm install --save-exact --ignore-scripts @fundlix/data@1.6.0
 ./node_modules/.bin/fundlix-data
 ```
 
@@ -140,6 +140,6 @@ From the project where you installed the pinned package in step 1, run `./node_m
 | Wind unadjusted close | fundlix-host | https://aifinmarket.wind.com.cn/#/user/overview | WIND_API_KEY |
 | Bank of Canada USD/CAD | standalone | https://www.bankofcanada.ca/rates/exchange/daily-exchange-rates/ | — |
 
-With the pinned 1.5.0 package, try `./node_modules/.bin/fundlix-data route sofr`, `./node_modules/.bin/fundlix-data route cpi-u`, `./node_modules/.bin/fundlix-data route check-eur-usd`, `./node_modules/.bin/fundlix-data route fred-dgs10` or `./node_modules/.bin/fundlix-data route sec-edgar` offline. Before 1.5.0 is published, build this checkout and install its local tarball. The older 1.4.1 route catalog returned `unsupported` for the new entries; their direct query commands were already available (see `--help`). For a standalone route, `next` is a command template. Replace its leading executable name with `./node_modules/.bin/fundlix-data` so you use the installed version, without a global install or discovery download. Only the separate data query needs internet access; the Wind host link is reading material, not a standalone command. CPI-U is the monthly, unadjusted US index (1982–84 = 100), not an inflation percentage; a month outside the public window may be missing. The exchange rate is USD per euro. The ECB and Bundesbank distribute the **same fixing**: agreement is a channel check, not two independent prices.
+With the pinned 1.6.0 package, try `./node_modules/.bin/fundlix-data route sofr`, `./node_modules/.bin/fundlix-data route cpi-u`, `./node_modules/.bin/fundlix-data route check-eur-usd`, `./node_modules/.bin/fundlix-data route fred-dgs10` or `./node_modules/.bin/fundlix-data route sec-edgar` offline. Before 1.6.0 is published, build this checkout and install its local tarball. The older 1.4.1 route catalog returned `unsupported` for the new entries; their direct query commands were already available (see `--help`). For a standalone route, `next` is a command template. Replace its leading executable name with `./node_modules/.bin/fundlix-data` so you use the installed version, without a global install or discovery download. Only the separate data query needs internet access; the Wind host link is reading material, not a standalone command. CPI-U is the monthly, unadjusted US index (1982–84 = 100), not an inflation percentage; a month outside the public window may be missing. The exchange rate is USD per euro. The ECB and Bundesbank distribute the **same fixing**: agreement is a channel check, not two independent prices.
 
 Only run a returned command after reviewing its source, entitlements and date. The FRED example requests the vintage available on a specified date and needs the existing API key. The SEC route has no account or API key requirement, but needs the approved contact sent via the User-Agent; its exact supported issuer is AAPL. Neither route reads the variable nor contacts the provider during discovery. For the HiThink example set THSCODE in your shell to an independently verified OTC A-share-class identifier with suffix, in CNY. The supplied command uses September 30, 2026. Wind links to the Fundlix host. The standalone package does not run Wind.

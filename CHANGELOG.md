@@ -1,5 +1,11 @@
 # Changes
 
+## 1.6.0
+
+- Opt MCP clients into the public, no-key BLS monthly CPI-U index with `--public-cpi-u`. It is independent of `--public-sofr`; neither data source is enabled by default. CPI-U returns an unadjusted index level, not an inflation rate or a historical vintage ([#91](https://github.com/hpoenixf/fundlix-data/pull/91)).
+- Bind MCP history cursors to the original query and observation set. Page size can change; restart from page one when upgrading with an old cursor or when the results change ([#90](https://github.com/hpoenixf/fundlix-data/pull/90)).
+- Distinguish malformed host-provided Wind rows from a valid empty result, and reject later-day historical SOFR recalculations claimed as same-day published revisions ([#92](https://github.com/hpoenixf/fundlix-data/pull/92), [#93](https://github.com/hpoenixf/fundlix-data/pull/93)). These are contract checks on supplied records, not new live vendor coverage.
+
 ## 1.5.1
 
 - Reject partial or redirected reference-data responses and cancel late HiThink response bodies before reading them. The central-bank FX channel check cannot report agreement from an incomplete response. ([#82](https://github.com/hpoenixf/fundlix-data/pull/82), [#83](https://github.com/hpoenixf/fundlix-data/pull/83), [#84](https://github.com/hpoenixf/fundlix-data/pull/84))
