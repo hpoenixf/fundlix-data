@@ -7,7 +7,7 @@
 In an empty directory with supported Node.js and npm, run the sample. Download requires npm access; the sample uses no API key, model or database.
 
 ```sh
-npm exec --yes --ignore-scripts --package=@fundlix/data@1.6.3 -- fundlix-data
+npm exec --yes --ignore-scripts --package=@fundlix/data@1.6.4 -- fundlix-data
 ```
 
 Excerpt from the actual JSON:
@@ -24,7 +24,9 @@ This is a synthetic unit NAV, not a live market quote.
 <details>
 <summary>Versions, supported Node.js releases, and project installation</summary>
 
-Version 1.6.3 supports Node 22.23.2–22.x, 24.12.0–24.x, 25.9.0–25.x and 26.15.1–26.x. No Fundlix runtime, interface or account is needed.
+Version 1.6.4 supports Node 22.23.2–22.x, 24.12.0–24.x, 25.9.0–25.x and 26.15.1–26.x. No Fundlix runtime, interface or account is needed.
+
+1.6.4 distinguishes a missing NAV in the provider’s monthly window from a missing disclosure, checks snapshot valuation dates, and makes historical SOFR replay available offline in MCP. [Changes](CHANGELOG.md#164) lists the remaining data limits.
 
 In 1.6.2, the [MCP sample catalog](MCP.md) gives you a complete dated query to run offline. An [Alpaca history request](CONNECT.md#130--alpaca-basic-history) now tells you whether your key pair was missing locally or the provider refused it.
 
@@ -47,7 +49,7 @@ npm install --save-exact --ignore-scripts @fundlix/data@latest
 ./node_modules/.bin/fundlix-data
 ```
 
-For a reproducible example, run `npm install --save-exact --ignore-scripts @fundlix/data@1.6.3` instead. Installation needs npm access; the demo does not. For an unpublished checkout, build the source and install its local tarball instead.
+For a reproducible example, run `npm install --save-exact --ignore-scripts @fundlix/data@1.6.4` instead. Installation needs npm access; the demo does not. For an unpublished checkout, build the source and install its local tarball instead.
 
 The sample selects a synthetic unit NAV of `1.2345` for 2028-02-29. Check the metric, observation date and source together: the closing price in the same fixture is **not** the NAV. This command makes no vendor request. Live HiThink NAV reconciliation with the fund manager is still pending.
 
@@ -144,7 +146,7 @@ The Fundlix maintainers own this repository. Before publishing, verify npm scope
 
 With personal authorization, run `./node_modules/.bin/fundlix-data hithink-month --live VERIFIED_THSCODE A CNY`. The response keeps the latest available dated value and each reported day, including missing values. The [research instructions](https://github.com/hpoenixf/fundlix-data/blob/main/skills/fund-nav-research/SKILL.md) explain how to compare with a manager disclosure.
 
-The ESM function `readHiThinkNavMonth` also accepts `checkSnapshot: true` to make one extra discovery read. In builds with valuation-date matching, only a snapshot for the same fund and NAV date can confirm or disagree with the monthly value. A missing or different NAV date returns `unverified`; the snapshot never replaces the monthly series. On npm 1.6.3, the snapshot check compares values without checking the date. All HiThink reads have an 8-second timeout per attempt, at most two active operations per module instance and no response cache. Excess requests return `busy`. The default is no retry. With `retryRateLimit: true`, a per-second rate limit allows one retry after one second. Pass an AbortSignal as `signal` to cancel. Daily limits, authorization failure and timeouts stop immediately. See the [provider policy](https://github.com/hpoenixf/fundlix-data/blob/main/PROVIDERS.md).
+The ESM function `readHiThinkNavMonth` also accepts `checkSnapshot: true` to make one extra discovery read. In 1.6.4, only a snapshot for the same fund and NAV date can confirm or disagree with the monthly value. A missing or different NAV date returns `unverified`; the snapshot never replaces the monthly series. On npm 1.6.3, the snapshot check compares values without checking the date. All HiThink reads have an 8-second timeout per attempt, at most two active operations per module instance and no response cache. Excess requests return `busy`. The default is no retry. With `retryRateLimit: true`, a per-second rate limit allows one retry after one second. Pass an AbortSignal as `signal` to cancel. Daily limits, authorization failure and timeouts stop immediately. See the [provider policy](https://github.com/hpoenixf/fundlix-data/blob/main/PROVIDERS.md).
 
 See the [dated manager disclosure checks](README.zh-CN.md#来源核对记录) for feeder classes, their target ETF, QDII valuation dates and two reported weights. These historical checks do not verify vendor access. See the [1.3.0 API](API.md#readers-added-in-130) and [provider decisions](PROVIDERS.md) for optional snapshot checks, adjusted ETF history, Alpaca and Yahoo Finance.
 
