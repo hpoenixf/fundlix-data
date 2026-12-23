@@ -9,7 +9,7 @@
 这道题用包里的虚构数据。[直接在终端试](#1-先在本机试一条)不需要数据 Key 或模型账户。你也可以把下面这段复制给已有的 Codex 或 Claude Code：
 
 ```text
-用 @fundlix/data 1.6.2 自带的离线样例回答：2028-02-29 的单位净值是多少？为什么不能拿同一份样例里的场内收盘价替代？
+用 @fundlix/data 1.6.3 自带的离线样例回答：2028-02-29 的单位净值是多少？为什么不能拿同一份样例里的场内收盘价替代？
 在空目录安装固定版本后运行 ./node_modules/.bin/fundlix-data，只读本机样例；不要访问数据供应商或提示我配置 Key。
 报告数值、指标、日期和来源类型，并明确这是 synthetic 样例，不是实际基金净值。
 ```
@@ -21,7 +21,7 @@
 ```text
 我想查询 2025-01-02 的美国十年期国债收益率，按 2025-01-06 当时可见的数据核对。
 
-请用 @fundlix/data 1.6.2 帮我在当前项目完成这一个只读任务。
+请用 @fundlix/data 1.6.3 帮我在当前项目完成这一个只读任务。
 先检查 Node 版本和现有依赖。若未安装，在新的临时目录安装固定版本，运行离线样例和 --help。
 阅读包内 CONNECT.zh-CN.md，说明需要哪个来源、什么权限、是否有免 Key 方案。
 只检查相关环境变量有没有值。缺少时给我官方申请链接、菜单位置和变量名，
@@ -48,7 +48,7 @@
 ```sh
 node --version
 npm init -y
-npm install --save-exact --ignore-scripts @fundlix/data@1.6.2
+npm install --save-exact --ignore-scripts @fundlix/data@1.6.3
 ./node_modules/.bin/fundlix-data
 ```
 

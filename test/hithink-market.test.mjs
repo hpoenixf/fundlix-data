@@ -61,6 +61,46 @@ test('adjust:null is forward adjusted, with gaps and unknown currency preserved'
   await assert.rejects(read({ ...options, thscode: '510300.OF' }), /INVALID_CONTRACT/);
 });
 
+test('daily numeric row without finality evidence is withheld throughout the Shanghai day', async () => {
+  const readAt = (utc, rows, through = options.through) =>
+    read({ ...options, through, now: () => new Date(utc), fetchImpl: async () => reply({ ...data, item: rows }) });
+  for (const utc of ['2025-01-06T01:00:00Z', '2025-01-06T09:30:00Z', '2025-01-06T15:59:59.999Z']) {
+    const result = await readAt(utc, [row]);
+    assert.equal(result.status, 'missing');
+    assert.deepEqual(result.observations, [{ observedOn: options.from, value: null, reason: 'same-day-finality-unconfirmed' }]);
+  }
+  const nextMidnight = '2025-01-06T16:00:00.000Z';
+  const mixed = await readAt(nextMidnight, [row, { ...row, date_ms: date_ms + 86400000 }]);
+  assert.equal(mixed.status, 'available');
+  assert.deepEqual(mixed.observations, [
+    { observedOn: options.from, value: '2.123' },
+    { observedOn: '2025-01-07', value: null, reason: 'same-day-finality-unconfirmed' }
+  ]);
+  assert.equal(mixed.requestedAt, nextMidnight);
+  assert.equal(mixed.retrievedAt, nextMidnight);
+  // Invalid input still fails validation; an absent bar is never a fabricated session.
+  assert.equal((await readAt(nextMidnight, [{ ...row, date_ms: date_ms + 86400000, close_price: -1 }])).status, 'invalid-response');
+  assert.equal((await readAt(nextMidnight, [{ ...row, date_ms: date_ms + 2 * 86400000 }])).status, 'invalid-response');
+  const weekend = await readAt('2025-01-11T10:00:00Z', [], '2025-01-11');
+  assert.equal(weekend.status, 'missing');
+  assert.deepEqual(weekend.observations, []);
+});
+
+test('an overnight request does not retroactively finalize a daily close', async () => {
+  const before = '2025-01-06T15:59:59.999Z';
+  const after = '2025-01-06T16:00:00.000Z';
+  let utc = before;
+  const result = await read({
+    ...options,
+    now: () => new Date(utc),
+    fetchImpl: async () => { utc = after; return reply(data); }
+  });
+  assert.equal(result.requestedAt, before);
+  assert.equal(result.retrievedAt, after);
+  assert.equal(result.status, 'missing');
+  assert.deepEqual(result.observations, [{ observedOn: options.from, value: null, reason: 'same-day-finality-unconfirmed' }]);
+});
+
 test('only approved GET paths can receive a key and conflicting envelope identities fail closed', async () => {
   let calls = 0;
   const transport = {

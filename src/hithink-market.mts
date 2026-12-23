@@ -32,9 +32,14 @@ export async function readHiThinkAdjustedCloses(
     source: { provider: 'hithink', path: url.pathname },
     unadjustedComparison: 'incomparable'
   } as const;
+  // Freeze the cutoff before the request: crossing midnight during a retry must not
+  // promote an unconfirmed bar from the original request day.
+  const clock = options.now ?? (() => new Date());
+  const requestedAt = clock().toISOString();
+  const cutoffDay = asiaDay(Date.parse(requestedAt));
   const result = await readItems(url, options);
   if (result.status !== 'ok') return { ...base, status: result.status, observations: null };
-  const retrievedAt = (options.now?.() ?? new Date()).toISOString();
+  const retrievedAt = clock().toISOString();
   const today = asiaDay(Date.parse(retrievedAt));
   const invalid = { ...base, status: 'invalid-response', observations: null } as const;
   const days = new Set<string>();
@@ -59,11 +64,17 @@ export async function readHiThinkAdjustedCloses(
     )
       return invalid;
     days.add(observedOn);
-    observations.push({ observedOn, value: close === null ? null : String(close) });
+    // date_ms identifies the trading day, not when the close became final.
+    if (close !== null && observedOn >= cutoffDay) {
+      observations.push({ observedOn, value: null, reason: 'same-day-finality-unconfirmed' as const });
+    } else {
+      observations.push({ observedOn, value: close === null ? null : String(close) });
+    }
   }
   observations.sort((a, b) => a.observedOn.localeCompare(b.observedOn));
   return {
     ...base,
+    requestedAt,
     retrievedAt,
     observations,
     status: observations.some((row) => row.value !== null) ? 'available' : 'missing'

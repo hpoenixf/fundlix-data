@@ -1,5 +1,11 @@
 # Changes
 
+## 1.6.3
+
+- **HiThink ETF closes:** A numeric daily bar for the Shanghai date on which the request began is withheld until a later date, because the provider gives no per-row finalization time. A request crossing midnight does not retroactively finalize the bar. An older returned value is not historical as-of evidence; forward-adjusted closes remain incomparable with unadjusted Wind closes.
+- **Wind CSI 300:** An owner-only, offline snapshot contract validates reported index identity, point units, observation time and retrieval cutoff. No new vendor entitlement, live connector, broad A-share market coverage or market-wide turnover/breadth is demonstrated. The route is contract-only.
+- **中文：** 同花顺当日 ETF 日线没有逐条最终发布时间，宁可返回未知，也不把盘前或盘后未确认数值当作最终收盘。跨午夜请求按发起日判断。新增沪深300指数本地证据契约，不代表已开通 Wind 指数行情权限或完成两家供应商真实对账。
+
 ## 1.6.2
 
 - **MCP:** Each bundled synthetic series now includes a dated `exampleQuery` you can pass straight to `query_data`. It preserves market, metric and disclosure cutoff where known. The undated `query` template is unchanged. [#99](https://github.com/hpoenixf/fundlix-data/pull/99)
