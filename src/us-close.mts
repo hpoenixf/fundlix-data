@@ -22,6 +22,15 @@ function validate(symbol: UsSymbol, on: string) {
   if (typeof symbol !== 'string' || !Object.hasOwn(listings, symbol))
     throw new FundDataError('FUND_DATA_INVALID_CONTRACT');
 }
+// A date identifies a bar, not its finalization. These historical readers expose
+// no finalization timestamp; only a prior New York calendar day is eligible.
+const eastern = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' });
+function notHistorical(on: string) {
+  return on >= eastern.format(new Date());
+}
+function historicalOnly(on: string) {
+  return { ...dated(on, failure('missing')), retrievedAt: null, reason: 'historical-only' as const };
+}
 function price(value: unknown): Parsed {
   if (typeof value !== 'string' || !decimalPattern.test(value) || scaled(value) <= 0n)
     return failure('invalid-response');
@@ -99,6 +108,7 @@ export async function readUsClose(
       : 'https://twelvedata.com/docs#time-series',
     window: av ? 'latest-100-sessions' : 'requested-day'
   } as const;
+  if (notHistorical(on)) return { ...base, ...historicalOnly(on) };
   const key = options.apiKey;
   if (!hasKey(key)) return { ...base, ...dated(on, failure('forbidden')) };
   const url = new URL(
@@ -140,6 +150,8 @@ export async function compareUsCloses(
   validate(symbol, on);
   const { alphaVantageKey, twelveDataKey, signal, fetchImpl, tolerance = '0' } = options;
   validateTolerance(tolerance);
+  if (notHistorical(on))
+    return { status: 'incomplete', reason: 'historical-only', tolerance, difference: null, left: null, right: null } as const;
   if (!hasKey(alphaVantageKey) || !hasKey(twelveDataKey))
     return {
       status: 'incomplete',
@@ -179,15 +191,7 @@ export async function readAlpacaClose(
     timezone: 'America/New_York',
     source: 'https://docs.alpaca.markets/us/reference/stockbarsingle-1'
   } as const;
-  const eastern = new Intl.DateTimeFormat('sv-SE', { timeZone: base.timezone });
-  if (on >= eastern.format(new Date()))
-    return {
-      ...base,
-      timestamp: null,
-      ...dated(on, failure('missing')),
-      retrievedAt: null,
-      reason: 'historical-only'
-    };
+  if (notHistorical(on)) return { ...base, timestamp: null, ...historicalOnly(on) };
   const { keyId, secret } = options;
   if (!hasKey(keyId) || !hasKey(secret))
     return { ...base, timestamp: null, ...dated(on, failure('forbidden')), reason: 'credentials-required' as const };

@@ -335,3 +335,45 @@ test('FRED keeps publication gaps, revised vintages and provider refusals distin
   assert.equal(old.status, 'invalid-response');
   assert.equal(old.value, null);
 });
+
+test('a New York day bar is not a confirmed historical close before the next local day', async (t) => {
+  // Synthetic bars: agree on a number but offer no evidence that it is final.
+  // No vendor calls, real keys, or exchange closing-hour assumptions.
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2025-01-02T16:00:00Z') });
+  let calls = 0;
+  const fetchImpl = async url => {
+    calls++;
+    return Response.json(url.includes('alphavantage') ? alpha : twelve);
+  };
+  for (const clock of ['2025-01-02T16:00:00Z', '2025-01-03T04:59:59.999Z', '2025-07-02T03:59:59.999Z']) {
+    t.mock.timers.setTime(Date.parse(clock));
+    const nyDay = clock.includes('-07-') ? '2025-07-01' : day;
+    for (const on of [nyDay, '2025-12-31']) {
+      for (const provider of ['alphavantage', 'twelvedata']) {
+        for (const apiKey of [secret, undefined]) {
+          const result = await readUsClose(provider, 'SPY', on, { apiKey, fetchImpl });
+          assert.equal(result.status, 'missing');
+          assert.equal(result.reason, 'historical-only');
+          assert.deepEqual([result.value, result.observedOn, result.retrievedAt], [null, null, null]);
+        }
+      }
+      for (const keys of [{}, {alphaVantageKey: secret, twelveDataKey: secret}]) {
+        const result = await compareUsCloses('SPY', on, { ...keys, fetchImpl });
+        assert.deepEqual(result, {status: 'incomplete', reason: 'historical-only', tolerance: '0',
+          difference: null, left: null, right: null});
+      }
+    }
+  }
+  assert.equal(calls, 0);
+  // Midnight opens eligibility for a read; it never guarantees a bar exists.
+  t.mock.timers.setTime(Date.parse('2025-07-02T04:00:00Z'));
+  assert.equal((await readUsClose('twelvedata', 'SPY', '2025-07-01', {
+    apiKey: secret, fetchImpl: async () => Response.json({...twelve, values: []})
+  })).status, 'missing');
+  t.mock.timers.setTime(Date.parse('2025-01-03T05:00:00Z'));
+  assert.equal((await readUsClose('alphavantage','SPY',day,{fetchImpl})).status, 'forbidden');
+  assert.equal((await compareUsCloses('SPY', day, {
+    alphaVantageKey: secret, twelveDataKey: secret, fetchImpl
+  })).status, 'match');
+  assert.equal(calls, 2);
+});
