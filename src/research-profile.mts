@@ -152,10 +152,15 @@ export function selectFundProfile(query: ProfileQuery, versions: readonly FundPr
         b.effectiveOn.localeCompare(a.effectiveOn) || b.disclosedOn.localeCompare(a.disclosedOn)
     );
     const latest = group[0];
+    const current: FundProfile[] = [];
     for (const p of group) {
       if (p.effectiveOn !== latest.effectiveOn || p.disclosedOn !== latest.disclosedOn) break;
-      if (!('name' in query) || p.name === query.name) candidates.push(p);
+      current.push(p);
     }
+    // Match the display name at the group level. A name lookup must not conceal
+    // competing latest disclosures of the same identity and silently choose fees.
+    if (!('name' in query) || current.some((p) => p.name === query.name))
+      candidates.push(...current);
   }
   if (!candidates.length)
     return { status: notStarted ? 'not-incepted' : 'missing', profile: null } as const;
