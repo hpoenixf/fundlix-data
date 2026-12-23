@@ -1,5 +1,6 @@
 import { FundDataError } from './errors.mts';
 import { parseInput } from './input.mts';
+import { fundDay } from './fund-observation.mts';
 
 // Official, daily indicative reference rate. Not a fund NAV, trade price or end-of-day quote.
 const series = 'FXUSDCAD';
@@ -24,13 +25,7 @@ export async function readBankOfCanadaUsdCad(
   date: string,
   fetchImpl: FetchRead = fetch
 ): Promise<FxResult> {
-  const t = Date.parse(date + 'T00:00:00Z');
-  if (
-    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-    !Number.isFinite(t) ||
-    new Date(t).toISOString().slice(0, 10) !== date
-  )
-    throw new FundDataError('FUND_DATA_INVALID_DATE');
+  if (!fundDay(date)) throw new FundDataError('FUND_DATA_INVALID_DATE');
   const url =
     'https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?start_date=' +
     date +
@@ -54,14 +49,19 @@ export async function readBankOfCanadaUsdCad(
     value,
     retrievedAt: read ? new Date().toISOString() : null
   });
+  const deadline = AbortSignal.timeout(12000);
   try {
     const response = await fetchImpl(url, {
       method: 'GET',
       headers: { Accept: 'application/json' },
       redirect: 'error',
       credentials: 'omit',
-      signal: AbortSignal.timeout(12000)
+      signal: deadline
     });
+    if (deadline.aborted) {
+      void response.body?.cancel().catch(() => {});
+      return result('unavailable');
+    }
     if (response.status !== 200 || !response.body) {
       await response.body?.cancel();
       return result(response.status === 429 ? 'rate-limited' : 'unavailable');
@@ -76,15 +76,18 @@ export async function readBankOfCanadaUsdCad(
     const reader = response.body.getReader();
     let size = 0;
     const chunks: Uint8Array[] = [];
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > limit) {
-        await reader.cancel();
-        return result('unavailable');
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        deadline.throwIfAborted();
+        if (done) break;
+        size += value.byteLength;
+        if (size > limit) return result('unavailable');
+        chunks.push(value);
       }
-      chunks.push(value);
+    } finally {
+      void reader.cancel().catch(() => {});
+      reader.releaseLock();
     }
     const payload = parseInput(Buffer.concat(chunks)) as { observations?: unknown };
     if (!Array.isArray(payload?.observations)) return result('unavailable');

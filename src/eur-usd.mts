@@ -34,13 +34,18 @@ export async function checkEuroReferenceRate(date: string, fetchImpl: typeof fet
   const periods = '?startPeriod=' + date + '&endPeriod=' + date + '&format=';
   async function read(series: string, url: string) {
     const base = { series, url, requestedOn: date };
+    const deadline = AbortSignal.timeout(12000);
     try {
       const response = await fetchImpl(url, {
         method: 'GET',
         credentials: 'omit',
         redirect: 'error',
-        signal: AbortSignal.timeout(12000)
+        signal: deadline
       });
+      if (deadline.aborted) {
+        void response.body?.cancel().catch(() => {});
+        deadline.throwIfAborted();
+      }
       if (response.status !== 200 || !response.body) {
         await response.body?.cancel();
         return {
@@ -53,10 +58,12 @@ export async function checkEuroReferenceRate(date: string, fetchImpl: typeof fet
       const chunks: Uint8Array[] = [];
       let size = 0;
       for await (const chunk of response.body) {
+        deadline.throwIfAborted();
         size += chunk.length;
         if (size > 32768) throw Error('oversize');
         chunks.push(chunk);
       }
+      deadline.throwIfAborted();
       const lines = new TextDecoder('utf-8', { fatal: true })
         .decode(Buffer.concat(chunks))
         .trimEnd()
