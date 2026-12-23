@@ -135,3 +135,35 @@ test('explicit UTC and permitted signed boundary offsets retain exact-cutoff eli
     }
   }
 });
+
+test('calendar rejects a claimed retrieval before the same document was announced', () => {
+  const impossible = { ...session, retrievedAt: '2026-01-04T15:59:59.999Z' };
+  for (const knownAt of [cutoff, '2026-01-04T15:59:59Z']) {
+    rejectField(
+      () => readMarketCalendar({ ...calendarQuery, knownAt }, [impossible]),
+      'announcedAt'
+    );
+  }
+});
+
+test('NAV rejects a claimed retrieval before the disclosure was published', () => {
+  const impossible = { ...disclosure, retrievedAt: '2026-01-04T15:59:59.999Z' };
+  for (const knownAt of [cutoff, '2026-01-04T15:59:59Z']) {
+    rejectField(
+      () => readNavDisclosures({ ...navQuery, knownAt }, [impossible]),
+      'publishedAt'
+    );
+  }
+});
+
+test('retrieval may coincide with publication or follow the historical cutoff', () => {
+  for (const retrievedAt of [cutoff, '2026-01-05T12:00:00Z']) {
+    const item = { ...session, retrievedAt };
+    const document = { ...disclosure, retrievedAt };
+    assert.equal(readMarketCalendar(calendarQuery, [item])[0].status, 'open');
+    assert.deepEqual(readNavDisclosures(navQuery, [document])[0].records, [document]);
+  }
+  assert.deepEqual(readNavDisclosures(navQuery, [{
+    ...disclosure, publishedAt: null, retrievedAt: '2026-01-04T15:59:59.999Z'
+  }])[0].records, []);
+});

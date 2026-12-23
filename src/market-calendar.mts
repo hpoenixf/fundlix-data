@@ -36,6 +36,18 @@ function instant(value: unknown, field: TimestampField) {
   if (!Number.isFinite(time)) throw invalidTimestamp(field);
   return time;
 }
+function publicationInstant(
+  value: string,
+  field: 'announcedAt' | 'publishedAt',
+  retrievedAt: string
+) {
+  const time = instant(value, field);
+  // A document may be retrieved after a historical query's cutoff, but the
+  // reported retrieval of this particular published version cannot precede it.
+  if (time > Date.parse(retrievedAt)) throw invalidTimestamp(field);
+  return time;
+}
+
 function disclosureTimestamp(
   value: unknown,
   field: 'announcedAt' | 'publishedAt',
@@ -70,7 +82,7 @@ export function readMarketCalendar(
         : label(r.closeLocal) && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.closeLocal)
     );
     const announcedAt = disclosureTimestamp(r.announcedAt, 'announcedAt', r.disclosedOn);
-    if (instant(announcedAt, 'announcedAt') > cutoff) continue;
+    if (publicationInstant(announcedAt, 'announcedAt', r.retrievedAt) > cutoff) continue;
     const group = byDay.get(r.day) ?? [];
     group.push(r);
     byDay.set(r.day, group);
@@ -115,7 +127,7 @@ export function readNavDisclosures(
     return (
       sameFund(fundIdentity(r.fund), q.fund) &&
       publishedAt !== null &&
-      instant(publishedAt, 'publishedAt') <= cutoff
+      publicationInstant(publishedAt, 'publishedAt', r.retrievedAt) <= cutoff
     );
   });
   return range(q.from, q.through).map((day) => ({
