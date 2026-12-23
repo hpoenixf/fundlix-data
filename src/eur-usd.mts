@@ -46,6 +46,10 @@ export async function checkEuroReferenceRate(date: string, fetchImpl: typeof fet
         void response.body?.cancel().catch(() => {});
         deadline.throwIfAborted();
       }
+      if (response.redirected || response.headers.has('Content-Range')) {
+        void response.body?.cancel().catch(() => {});
+        return { ...base, status: 'unavailable', value: null, observedOn: null };
+      }
       if (response.status !== 200 || !response.body) {
         await response.body?.cancel();
         return {

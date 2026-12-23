@@ -88,3 +88,30 @@ test('a second FX channel finishing its body after deadline cannot produce a mat
   assert.equal(x.sources[1].observedOn, null);
   assert.equal(x.sources[0].value, '1.2345');
 });
+
+for (const mode of ['range', 'redirect']) {
+  for (const channel of [0, 1]) {
+    test('partial or redirected FX channel ' + channel + ' cannot corroborate: ' + mode, async () => {
+      let consumed = false, disposed = false;
+      const malformed = new Response(new ReadableStream({
+        pull(stream) {
+          consumed = true;
+          stream.enqueue(new TextEncoder().encode(channel === 0 ? ecb : bank));
+          stream.close();
+        },
+        cancel() { disposed = true; }
+      }, { highWaterMark: 0 }), {
+        headers: mode === 'range' ? { 'Content-Range': 'bytes 0-10/1000' } : {}
+      });
+      if (mode === 'redirect') Object.defineProperty(malformed, 'redirected', { value: true });
+      const result = await check(date, channel === 0 ? fake(malformed, bank) : fake(ecb, malformed));
+      assert.equal(result.status, 'incomplete');
+      assert.equal(result.sources[channel].status, 'unavailable');
+      assert.equal(result.sources[channel].value, null);
+      assert.equal(result.sources[channel].observedOn, null);
+      assert.equal(result.sources[1 - channel].value, '1.2345');
+      assert.equal(consumed, false);
+      assert.equal(disposed, true);
+    });
+  }
+}
