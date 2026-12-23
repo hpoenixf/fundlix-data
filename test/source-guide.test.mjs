@@ -51,7 +51,7 @@ test('mixed and unknown requests do not guess an entitlement or echo input', () 
 });
 test('offline CLI rejects provider and secret access', () => {
   const guard = `globalThis.fetch=()=>{throw Error("network")};
-  process.env=new Proxy(process.env,{get(t,k){if(String(k).endsWith("_API_KEY") || k === "FUNDLIX_SEC_USER_AGENT")throw Error("secret/contact read");return Reflect.get(t,k)}});`;
+  process.env=new Proxy(process.env,{get(t,k){if(String(k).endsWith("_API_KEY") || String(k).startsWith("APCA_") || k === "FUNDLIX_SEC_USER_AGENT")throw Error("secret/contact read");return Reflect.get(t,k)}});`;
   for (const row of routes) {
     const res = spawnSync(
       process.execPath,
@@ -135,4 +135,33 @@ test('Treasury vintage and SEC annual revenue have explicit, distinct offline ro
     }
   }
   assert.equal(findRoute('FRED and SEC').status, 'unsupported');
+});
+
+test('Alpaca discovery describes the single-venue history reader without granting access', () => {
+  const lookup = findRoute('alpaca-iex-close');
+  assert.equal(lookup.status, 'supported');
+  assert.equal(lookup.offline, true);
+  const route = lookup.route;
+  assert.equal(route.entry, 'standalone');
+  assert.equal(route.metric, 'us-historical-iex-unadjusted-close-usd');
+  assert.equal(route.accountRequired, true);
+  assert.deepEqual(route.variables, ['APCA_API_KEY_ID', 'APCA_API_SECRET_KEY']);
+  assert.equal(route.permission, 'alpaca-iex-market-data');
+  for (const question of ['US consolidated close', '美股全市场实时收盘价', 'Alpaca adjusted close'])
+    assert.equal(findRoute(question).status, 'unsupported');
+
+  const [bin, ...args] = route.next.split(' ');
+  assert.equal(bin, 'fundlix-data');
+  const guard = 'globalThis.fetch=()=>{console.error("unexpected dispatch");throw Error("no network")};';
+  const result = spawnSync(process.execPath, [
+    '--import', 'data:text/javascript,' + encodeURIComponent(guard), 'src/cli.mts', ...args
+  ], { env: {}, encoding: 'utf8' });
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, '');
+  const quote = JSON.parse(result.stdout);
+  assert.equal(quote.provider, 'alpaca');
+  assert.equal(quote.feed, 'iex');
+  assert.equal(quote.basis, 'close-unadjusted');
+  assert.equal(quote.status, 'forbidden');
+  assert.equal(quote.value, null);
 });
