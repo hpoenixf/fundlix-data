@@ -846,3 +846,52 @@ test('public CPI-U is independently opt-in and dispatches only an explicit month
     assert.deepEqual(calls,['2025-01','2026-01']);
   } finally { input.end(); output.end(); }
 });
+
+test('MCP fund discovery distinguishes a metric definition from an available fixture row', async () => {
+  const server = startServer();
+  try {
+    await server.request(1, 'initialize', { protocolVersion: '2025-03-26' });
+    let id = 1;
+    const call = async (name, args) =>
+      (await server.request(++id, 'tools/call', { name, arguments: args })).result.structuredContent;
+    const catalog = await call('list_data', {});
+    const sample = await call('describe_data', { id: 'fund-observations.sample' });
+    const local = await call('describe_data', { id: 'fund-observations.local' });
+    assert.deepEqual(catalog.items[0], sample);
+    assert.deepEqual(catalog.items[1], local);
+    assert.equal(sample.metricDefinitionVersion, 'fundlix-fund-column-basis@1');
+    assert.equal(local.metricDefinitionVersion, sample.metricDefinitionVersion);
+    assert.deepEqual(sample.metricDefinitions.map((entry) => entry.metric), sample.metrics);
+    const byMetric = Object.fromEntries(sample.metricDefinitions.map((entry) => [entry.metric, entry]));
+
+    assert.equal(byMetric['unit-nav'].availability, 'example-row');
+    assert.match(byMetric['unit-nav'].meaning, /Per-share NAV/);
+    assert.match(byMetric.close.caution, /not NAV/);
+    assert.equal(byMetric['cumulative-nav'].availability, 'no-example-row');
+    assert.equal(byMetric['adjusted-nav'].availability, 'no-example-row');
+    assert.match(byMetric['cumulative-nav'].caution, /reinvested/);
+    assert.match(byMetric['adjusted-nav'].caution, /missing|infer/);
+    assert.ok(local.metricDefinitions.every((entry) => entry.availability === 'caller-supplied'));
+    for (const { metric, meaning, caution } of local.metricDefinitions) {
+      assert.equal(meaning, byMetric[metric].meaning);
+      assert.equal(caution, byMetric[metric].caution);
+    }
+    for (const metric of ['cumulative-nav', 'adjusted-nav']) {
+      const result = await call('query_data', { dataset: sample.id, query: { ...query, metric } });
+      assert.equal(result.status, 'missing');
+      assert.equal(result.observation, null);
+    }
+    const existingNav = await call('query_data', { dataset: sample.id, query });
+    assert.equal(existingNav.observation.value, '1.2345');
+    const existingClose = await call('query_data', { dataset: sample.id, query: { ...query, metric: 'close' } });
+    assert.equal(existingClose.observation.value, '1.3200');
+    assert.equal(existingClose.observation.basis, 'close-unadjusted');
+    assert.equal(catalog.items.length, 3);
+    assert.equal('metricDefinitions' in catalog.items[2], false);
+    const tools = (await server.request(++id, 'tools/list')).result.tools;
+    assert.deepEqual(tools.map((tool) => tool.name), ['list_data', 'describe_data', 'query_data']);
+    assert.equal(tools.find((tool) => tool.name === 'query_data').annotations.openWorldHint, false);
+  } finally {
+    server.child.kill();
+  }
+});

@@ -53,6 +53,13 @@ const definitions = {
 } as const;
 
 type Measure = keyof typeof definitions;
+export const fundColumnBasisVersion = 'fundlix-fund-column-basis@1' as const;
+
+// Shared by the SDK explanation and existing MCP discovery, not a new reader.
+export function fundMetricDefinition(metric: Measure) {
+  const [meaning, caution] = definitions[metric];
+  return { meaning, caution };
+}
 type ColumnDescription = {
   contract: FundColumn['kind'];
   metric: Measure;
@@ -165,8 +172,7 @@ function describe(input: FundColumn, knownBy: string) {
       value: selected.status === 'available' ? (selected.row?.value ?? null) : null
     };
   }
-  const [meaning, caution] = definitions[result.metric];
-  return { ...result, meaning, caution };
+  return { ...result, ...fundMetricDefinition(result.metric) };
 }
 
 function unknownBasis(column: ColumnDescription) {
@@ -250,7 +256,7 @@ export function compareFundColumnBasis(left: FundColumn, right: FundColumn, know
           : 'not-a-return-calculation'
       : null;
   return {
-    schemaVersion: 'fundlix-fund-column-basis@1',
+    schemaVersion: fundColumnBasisVersion,
     knownBy,
     status: mismatches.length
       ? 'incomparable'
