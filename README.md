@@ -4,10 +4,10 @@
 
 **Read a financial observation with its source, date and units intact, without confusing a closing price with unit NAV.**
 
-In an empty directory with supported Node.js and npm, run the sample. Download requires npm access; the sample uses no API key, model or database.
+In an empty directory with supported Node.js and npm, run the sample from the released package. Download requires npm access; the sample uses no API key, model or database. For an unreleased source checkout, build and install its local tarball instead.
 
 ```sh
-npm exec --yes --ignore-scripts --package=@fundlix/data@1.6.4 -- fundlix-data
+npm exec --yes --ignore-scripts --package=@fundlix/data@1.7.0 -- fundlix-data
 ```
 
 Excerpt from the actual JSON:
@@ -24,7 +24,9 @@ This is a synthetic unit NAV, not a live market quote.
 <details>
 <summary>Versions, supported Node.js releases, and project installation</summary>
 
-Version 1.6.4 supports Node 22.23.2–22.x, 24.12.0–24.x, 25.9.0–25.x and 26.15.1–26.x. No Fundlix runtime, interface or account is needed.
+Version 1.7.0 supports Node 22.23.2–22.x, 24.12.0–24.x, 25.9.0–25.x and 26.15.1–26.x. No Fundlix runtime, interface or account is needed.
+
+1.7.0 adds an offline [fund-column basis check](API.md#check-whether-two-fund-data-columns-can-be-compared) and shares the same definitions in MCP discovery. Compare NAV, prices, cash distributions and benchmark levels without treating cumulative NAV as reinvested return, guessing unknown adjustments or counting income twice. The MCP help and session instructions distinguish enabled public reads from the default offline service. [Changes](CHANGELOG.md#170).
 
 1.6.4 distinguishes a missing NAV in the provider’s monthly window from a missing disclosure, checks snapshot valuation dates, and makes historical SOFR replay available offline in MCP. [Changes](CHANGELOG.md#164) lists the remaining data limits.
 
@@ -49,7 +51,7 @@ npm install --save-exact --ignore-scripts @fundlix/data@latest
 ./node_modules/.bin/fundlix-data
 ```
 
-For a reproducible example, run `npm install --save-exact --ignore-scripts @fundlix/data@1.6.4` instead. Installation needs npm access; the demo does not. For an unpublished checkout, build the source and install its local tarball instead.
+For a reproducible example, run `npm install --save-exact --ignore-scripts @fundlix/data@1.7.0` instead. Installation needs npm access; the demo does not. For an unpublished checkout, build the source and install its local tarball instead.
 
 The sample selects a synthetic unit NAV of `1.2345` for 2028-02-29. Check the metric, observation date and source together: the closing price in the same fixture is **not** the NAV. This command makes no vendor request. Live HiThink NAV reconciliation with the fund manager is still pending.
 
