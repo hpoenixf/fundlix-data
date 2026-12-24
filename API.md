@@ -34,6 +34,27 @@ The sample returns `available`, `1.2345` and two statuses, `missing` then `avail
 - `selectFundHistory(query, rows, from)` yields a `FundHistory` with schema `fundlix-fund-history@1`. It returns one result per calendar day from `from` through `query.on` inclusive, up to 366 days. `latestAvailable` is the most recent usable row in the range or null. A missing final day remains missing. A series must use one provider, currency and identity evidence level. A local source file can be used with `--input sample.json --source rows.json --from 2028-02-28`.
 - `compareFundObservations(query, leftRows, rightRows, tolerance)` yields a `FundComparison` with schema `fundlix-fund-comparison@1`. The tolerance is an absolute decimal string in the same units, default `"0"`. Results are `match`, `conflict`, `incomplete`, `incomparable` or `unverified`. The two identity records, currency and disclosure cutoffs determine comparability. A match between two channels does not prove independent origin. Holdings without a constituent identifier cannot be compared or treated as a time series. An available ETF close must be strictly positive; zero, negative or forward-adjusted inputs are not valid unadjusted closes. Represent a missing or suspended observation with a null price, not zero.
 
+## Check whether two fund data columns can be compared
+
+`compareFundColumnBasis(left, right, knownBy)` is a local SDK explanation, not a new data source or a return calculation. Use the original dated records already returned by the readers, or import authorized records with the existing types:
+
+| Input | Column |
+| --- | --- |
+| `{kind: 'observation', row}` | Existing `FundObservation`: unit, cumulative, adjusted NAV, or unadjusted closing price |
+| `{kind: 'fund-record', profile, row}` | Existing selected `FundRecord` with the applicable `FundProfile`: unit NAV, raw price, disclosed adjusted series or cash distribution |
+| `{kind: 'benchmark', profile, row}` | Existing selected `BenchmarkLevel` with the applicable profile |
+
+The result's `schemaVersion` is `fundlix-fund-column-basis@1`. Each column identifies its exact fund/share or benchmark, metric, original unit and currency, measurement basis, income flag, observation/disclosure/effective dates, source, revision, meaning and limitations. Fields absent from the original contract remain null. Supply a valid shared disclosure-day cutoff on or after the observation dates; for a versioned record supply the eligible profile. The original validators still enforce the record and profile contracts. A later disclosure or effective date retains its supplied locator and revision, but its value is null in the comparison; retrieval time does not prove it was known then. The helper examines the supplied version, not the latest correction. Use `readFundSeries` to select a version before comparing.
+
+- `comparable` means the documented basis, identity, dates, scale and currency agree and both values are usable. It does not establish independent evidence or equal numbers. Use `compareFundObservations` for its separate, existing two-source numeric check.
+- `incomparable` lists specific incompatible fields, e.g. A/C shares, price versus NAV, benchmark points versus currency per share, or different adjustment/income methods. Even two input contracts with similar reported values are not automatically identified as equivalent.
+- `incomplete` preserves a specific unavailable/after-cutoff reason. Use the normal readers to find missing rows; this helper takes actual supplied records, not invented placeholders.
+- `unverified` includes generic cumulative or adjusted NAV whose methodology is not specified by the observation contract, absent adjustment/income metadata, or request-only identity evidence. The holding-weight, split and adjustment-factor measures are outside this direct column check.
+
+When comparing a cash distribution with a same-share series, `cashTreatment: 'do-not-add-income-already-included'` warns against counting income twice; it is not proof that a particular dividend was already incorporated. An unknown flag remains `income-treatment-unknown`, not false. No return, fee, FX, gap fill, independent-source certification or trading calculation is performed here.
+
+Run `node examples/research.mjs --columns` from the built checkout (or run the installed package's `examples/research.mjs --columns`). Its synthetic records show a same-basis pair, A/C mismatch, NAV versus price, missing cumulative/adjusted NAV, unknown adjustment, late correction, cash versus an explicitly income-included series, and a benchmark. **中文：** 同份额同口径才可直接比较；累计净值不等于分红再投资收益，场内价格不等于净值。缺少复权方法、含息方式或截止日前披露的，不猜。若序列已含收入，不能再把现金分红直接加一次。原始值、日期、来源和修订均保留，不计算收益。
+
 ## Error handling
 
 Use `error instanceof FundDataError` and its typed `code`. The message keeps the same code for existing 0.2 consumers. The CLI writes a code to stderr on invalid input and exits 1. A valid local read, including one with missing days, exits 0. Comparison mode exits 0 only for a match.
