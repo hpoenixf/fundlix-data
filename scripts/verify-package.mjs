@@ -129,6 +129,21 @@ try {
   );
   assert.equal(research.spending[0].row.householdSize, null);
   assert.equal(research.wage.row.includesFreelance, false);
+  const columnExample = spawnSync(process.execPath, ['--import', guard, join(path, 'examples/research.mjs'), '--columns'], {
+    cwd: root, env: {}, encoding: 'utf8'
+  });
+  assert.equal(columnExample.status, 0, columnExample.stderr);
+  const columns = JSON.parse(columnExample.stdout);
+  assert.equal(columns.synthetic, true);
+  assert.equal(columns.sameBasis.status, 'comparable');
+  assert.deepEqual(columns.differentShare.reasons, ['different-fund-share']);
+  assert.ok(columns.navAndPrice.reasons.includes('different-metric'));
+  assert.deepEqual(columns.unreportedNavMetrics.map((row) => row.status), ['missing', 'missing']);
+  assert.equal(columns.unknownAdjustment.status, 'unverified');
+  assert.equal(columns.laterRevision.right.value, null);
+  assert.equal(columns.laterRevision.right.revision, 'v2');
+  assert.equal(columns.cashAndIncomeIncluded.cashTreatment, 'do-not-add-income-already-included');
+  assert.equal(columns.benchmark.right.unit, 'points');
   const demo = invoke();
   assert.equal(demo.status, 0, demo.stderr);
   assert.equal(JSON.parse(demo.stdout).observation.source.identityEvidence, 'synthetic');
