@@ -8,6 +8,7 @@ import { selectSofrAsOf } from './sofr-history.mts';
 import { readSofr } from './us-rates.mts';
 import { readCpiU } from './us-cpi.mts';
 import { fundDay } from './fund-observation.mts';
+import { fundColumnBasisVersion, fundMetricDefinition } from './fund-column-basis.mts';
 
 export const mcpCliHelp =
   'Usage: fundlix-data-mcp [--public-sofr] [--public-cpi-u]\n' +
@@ -55,6 +56,17 @@ function sampleSeries() {
   });
 }
 const bundledSeries = sampleSeries();
+const observationMetrics = [...fundHistoryMetrics, 'holding-weight'] as const;
+function observationDefinitions(bundled: boolean) {
+  return observationMetrics.map(metric => ({
+    metric,
+    ...fundMetricDefinition(metric),
+    // A supported metric is not proof that a particular fund/day is present.
+    availability: bundled
+      ? bundledSeries.some(series => series.metric === metric) ? 'example-row' : 'no-example-row'
+      : 'caller-supplied'
+  }));
+}
 const dataIds = ['fund-observations.sample', 'fund-observations.local'] as const;
 const sofrId = 'reference-rates.sofr';
 const fundDescriptor = [
@@ -62,9 +74,11 @@ const fundDescriptor = [
     id: dataIds[0],
     title: 'Bundled synthetic fund observations',
     description:
-      'An offline synthetic sample with dated NAV, close, holding weight, missing-day and disclosure examples. Values are not market data.',
+      'An offline synthetic sample with dated NAV, close, holding weight, missing-day and disclosure examples. Values are not market data. Metrics are accepted query fields; series identifies the represented example rows.',
     provider: 'fixture',
-    metrics: ['unit-nav', 'cumulative-nav', 'adjusted-nav', 'close', 'holding-weight'],
+    metrics: observationMetrics,
+    metricDefinitionVersion: fundColumnBasisVersion,
+    metricDefinitions: observationDefinitions(true),
     fields: [
       'fund.market',
       'fund.code',
@@ -95,7 +109,9 @@ const fundDescriptor = [
     description:
       'Read-only projection of observation rows explicitly supplied in this query. No paths, network calls or code are loaded.',
     provider: 'local',
-    metrics: ['unit-nav', 'cumulative-nav', 'adjusted-nav', 'close', 'holding-weight'],
+    metrics: observationMetrics,
+    metricDefinitionVersion: fundColumnBasisVersion,
+    metricDefinitions: observationDefinitions(false),
     fields: [
       'fund.market',
       'fund.code',
@@ -214,7 +230,7 @@ const toolDefinitions = [
   {
     name: 'describe_data',
     description:
-      'Read a dataset descriptor, including fields, metrics, provenance and query support.',
+      'Read a dataset descriptor, including fields, metrics, provenance and query support. Fund metricDefinitions explain meanings, common misuse and sample availability.',
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string', enum: [...dataIds] } },
@@ -247,7 +263,7 @@ const toolDefinitions = [
                 },
                 metric: {
                   type: 'string',
-                  enum: ['unit-nav', 'cumulative-nav', 'adjusted-nav', 'close', 'holding-weight']
+                  enum: observationMetrics
                 },
                 on: { type: 'string', format: 'date' },
                 knownBy: { type: ['string', 'null'], format: 'date' }
