@@ -36,7 +36,7 @@ The sample returns `available`, `1.2345` and two statuses, `missing` then `avail
 
 ## Check whether two fund data columns can be compared
 
-`compareFundColumnBasis(left, right, knownBy)` is a local SDK explanation, not a new data source or a return calculation. Use the original dated records already returned by the readers, or import authorized records with the existing types:
+Introduced in 1.7.0, `compareFundColumnBasis(left, right, knownBy)` is a local SDK explanation, not a new data source or a return calculation. Use the original dated records already returned by the readers, or import authorized records with the existing types:
 
 | Input | Column |
 | --- | --- |
@@ -51,7 +51,7 @@ The result's `schemaVersion` is `fundlix-fund-column-basis@1`. Each column ident
 - `incomplete` preserves a specific unavailable/after-cutoff reason. Use the normal readers to find missing rows; this helper takes actual supplied records, not invented placeholders.
 - `unverified` includes generic cumulative or adjusted NAV whose methodology is not specified by the observation contract, absent adjustment/income metadata, or request-only identity evidence. The holding-weight, split and adjustment-factor measures are outside this direct column check.
 
-The existing MCP `list_data` and `describe_data` responses use the same definitions for fund-observation metrics as `metricDefinitions` and record its `metricDefinitionVersion`. A bundled metric marked `example-row` has a row somewhere in the synthetic fixture, not necessarily for the requested share or day. A metric marked `no-example-row` is supported by the observation contract but absent from the fixture. Local dataset definitions say `caller-supplied`; no row is inferred. This is discovery metadata only: the three existing tools, query enums, exact-day and disclosure rules are unchanged.
+From 1.7.0, the existing MCP `list_data` and `describe_data` responses use the same definitions for fund-observation metrics as `metricDefinitions` and record its `metricDefinitionVersion`. A bundled metric marked `example-row` has a row somewhere in the synthetic fixture, not necessarily for the requested share or day. A metric marked `no-example-row` is supported by the observation contract but absent from the fixture. Local dataset definitions say `caller-supplied`; no row is inferred. This is discovery metadata only: the three existing tools, query enums, exact-day and disclosure rules are unchanged.
 
 When comparing a cash distribution with a same-share series, `cashTreatment: 'do-not-add-income-already-included'` warns against counting income twice; it is not proof that a particular dividend was already incorporated. An unknown flag remains `income-treatment-unknown`, not false. No return, fee, FX, gap fill, independent-source certification or trading calculation is performed here.
 

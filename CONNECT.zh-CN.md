@@ -9,7 +9,7 @@
 这道题用包里的虚构数据。[直接在终端试](#1-先在本机试一条)不需要数据 Key 或模型账户。你也可以把下面这段复制给已有的 Codex 或 Claude Code：
 
 ```text
-用 @fundlix/data 1.6.4 自带的离线样例回答：2028-02-29 的单位净值是多少？为什么不能拿同一份样例里的场内收盘价替代？
+用 @fundlix/data 1.7.0 自带的离线样例回答：2028-02-29 的单位净值是多少？为什么不能拿同一份样例里的场内收盘价替代？
 在空目录安装固定版本后运行 ./node_modules/.bin/fundlix-data，只读本机样例；不要访问数据供应商或提示我配置 Key。
 报告数值、指标、日期和来源类型，并明确这是 synthetic 样例，不是实际基金净值。
 ```
@@ -21,7 +21,7 @@
 ```text
 我想查询 2025-01-02 的美国十年期国债收益率，按 2025-01-06 当时可见的数据核对。
 
-请用 @fundlix/data 1.6.4 帮我在当前项目完成这一个只读任务。
+请用 @fundlix/data 1.7.0 帮我在当前项目完成这一个只读任务。
 先检查 Node 版本和现有依赖。若未安装，在新的临时目录安装固定版本，运行离线样例和 --help。
 阅读包内 CONNECT.zh-CN.md，说明需要哪个来源、什么权限、是否有免 Key 方案。
 只检查相关环境变量有没有值。缺少时给我官方申请链接、菜单位置和变量名，
@@ -48,13 +48,15 @@
 ```sh
 node --version
 npm init -y
-npm install --save-exact --ignore-scripts @fundlix/data@1.6.4
+npm install --save-exact --ignore-scripts @fundlix/data@1.7.0
 ./node_modules/.bin/fundlix-data
 ```
 
 应看到 2028-02-29 的单位净值 `1.2345`，`observation.source.reference` 为 `synthetic:unit-nav`。安装从 npm 下载，最后一条命令只读包内样例，不访问数据供应商。它不证明任何实盘行情或授权可用。
 
 **想试一条真实公开数据？** `./node_modules/.bin/fundlix-data sofr --on 2025-01-02` 会访问纽约联储，不需要 Key。核对 `status` 为 `available`、`series` 为 `SOFR`、`observedOn` 为请求日。也可用 `cpi-u --month 2025-01` 查 2025 年 1 月的美国 CPI-U 指数，或用 `boc-usd-cad --on 2025-01-02` 查历史参考汇率。若只想验安装，跳过这一步。
+
+在 1.7.0 中，运行 `node node_modules/@fundlix/data/examples/research.mjs --columns` 即可用合成数据检查两列基金数据是否同口径，包括 A/C 混用、净值与价格混用、晚披露修订、已含息序列不能重复加现金分红。无需 Key、模型或供应商调用。详见[数据口径核对接口](API.md#check-whether-two-fund-data-columns-can-be-compared)。
 
 ## 2. 按任务找 Key
 

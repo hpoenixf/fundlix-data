@@ -2,7 +2,7 @@
 
 `@fundlix/data` includes an optional stdio MCP server in the same package. It uses newline-delimited JSON-RPC over stdin and stdout, has no MCP SDK runtime dependency, and makes no network requests by default. The library remains usable without starting the server.
 
-CPI-U and bound history cursors are available from 1.6.0; runnable dated examples in the bundled catalog require 1.6.2 or later. Install `npm install --save-exact --ignore-scripts @fundlix/data@1.6.4` in your client project. To test the release before it is on npm, run `npm ci --ignore-scripts` and `npm run build` in this checkout, then point the client at `node` and the absolute path to `dist/mcp-cli.mjs`. Alternatively, run `npm pack` and install the resulting tarball locally.
+CPI-U and bound history cursors are available from 1.6.0; runnable dated examples in the bundled catalog require 1.6.2 or later. Install `npm install --save-exact --ignore-scripts @fundlix/data@1.7.0` in your client project. To test the release before it is on npm, run `npm ci --ignore-scripts` and `npm run build` in this checkout, then point the client at `node` and the absolute path to `dist/mcp-cli.mjs`. Alternatively, run `npm pack` and install the resulting tarball locally.
 
 **Connect the installed package from any workspace.** In the directory where you installed the package, print the two absolute paths:
 
@@ -24,6 +24,8 @@ This starts the installed version without running npm or depending on the host's
 
 The existing `fundlix-data` CLI can also start this server with `fundlix-data --mcp-server`. No key or environment variable is required. The server advertises only read-only tools. For negotiated MCP 2025-03-26, all three descriptors explicitly set `readOnlyHint: true`. Catalog and descriptor reads have `openWorldHint: false`; `query_data` is also closed by default but advertises `openWorldHint: true` when SOFR or CPI-U is explicitly enabled. These are descriptive [MCP tool annotations](https://blog.modelcontextprotocol.io/posts/2026-03-16-tool-annotations/), not authorization or a client approval override. Older 2024-11-05 clients keep the original descriptor shape.
 
+Version 1.7.0 also provides `fundlix-data-mcp --help` and `fundlix-data --mcp-server --help`. Initialization reports the actual session mode: live SOFR and CPI-U each remain disabled unless explicitly enabled. Discovering capabilities sends no provider request and does not grant access.
+
 In a `tools/call` request, clients may attach an optional MCP `params._meta` object, such as a progress token. The server ignores it; it does not stream progress or widen the validated tool arguments. Do not place protocol metadata inside `params.arguments`.
 
 ## Tools
@@ -35,6 +37,8 @@ In a `tools/call` request, clients may attach an optional MCP `params._meta` obj
 | `query_data` | Required `dataset` and exact `query`; optional `observations`, `from`, `limit`, `cursor` | Exact dated observation or paged calendar-day history |
 
 The default fund dataset IDs are `fund-observations.sample` and `fund-observations.local`. Version 1.6.4 also lists `reference-rates.sofr` without a network flag; the default query for that dataset requires an `asOf` cutoff. The sample dataset is bundled synthetic data and cannot be overridden. Its descriptor includes a `series` array derived from available fixture rows, deduplicated by fund identity and metric. Each item includes `metric`, `title`, `subject`, `revision`, `unit`, `basis`, `currency` and a `query` containing fund identity and metric. Its example distinguishes unit NAV, an unadjusted close, a missing date, and a disclosed holding weight. The local dataset requires the caller to pass `observations` explicitly. It accepts at most 256 exact Fundlix observation records. It does not read file paths or execute code. The caller should read and authorize its local file before calling the tool. Because the server cannot independently verify a local source, local rows retain provider and reference fields but their identity evidence is demoted to `request-only`; an explicitly synthetic row remains marked synthetic.
+
+From 1.7.0, `list_data` and `describe_data` include the same [fund metric definitions](API.md#check-whether-two-fund-data-columns-can-be-compared) as the SDK basis check. `metricDefinitions` gives each metric’s meaning, typical misuse and availability: `example-row` means a synthetic row exists somewhere in the fixture, `no-example-row` means the fixture does not contain that metric, and `caller-supplied` means no local data is inferred. The definition version is `fundlix-fund-column-basis@1`. A supported metric is not a supplied value.
 
 In the bundled sample, `series[].exampleQuery` is a complete query you can pass unchanged to `query_data` with the sample dataset ID. Choose the series by both fund identity and metric: the same fund's close is not its unit NAV. The example uses the row's observation date and, when recorded, its disclosure date as the `knownBy` cutoff. A null cutoff makes no claim about what was known on that date. These are synthetic examples, not current quotes. The existing `series[].query` remains an undated template for your own query. Older installed builds without `exampleQuery` require you to provide `on` and `knownBy` yourself.
 

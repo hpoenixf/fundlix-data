@@ -1,5 +1,12 @@
 # Changes
 
+## 1.7.0
+
+- **Fund measurement basis:** Add the offline `compareFundColumnBasis` SDK helper over existing fund observation, disclosed fund record and benchmark types. Explain mismatched shares, metrics, dates, units, currencies and income/adjustment methods without calculating returns or replacing values. Unknown adjustment methods and post-cutoff revisions remain unavailable or unverified. The shipped synthetic `examples/research.mjs --columns` shows why adding cash distributions to an already income-included series can double-count them. [#133](https://github.com/hpoenixf/fundlix-data/pull/133)
+- **MCP discovery:** Use the same versioned meaning and caution definitions in fund descriptors; distinguish supported query metrics from metrics represented in the bundled sample. The command help and initialization show whether live SOFR/CPI-U are enabled and how to start an explicitly opted-in session. No new MCP tools, live data sources, provider entitlements or network access by default. [#132](https://github.com/hpoenixf/fundlix-data/pull/132), [#134](https://github.com/hpoenixf/fundlix-data/pull/134)
+
+中文：同一只基金的两列数据是否可比，不再只看数值。份额、指标、日期、币种、单位、复权和含息方式均有明确依据；晚披露的修订不补进旧截止日，未知不猜。原 CLI 读取及数值双源比较不变。现有三个 MCP 工具共享口径定义并区分样例覆盖；仍无需模型或数据 Key 做离线检验。真实供应商权限与双 AI 客户端原回答验收仍独立进行（#42/#43），不计为本版已验证。
+
 ## 1.6.4
 
 - **Fund NAV and prices:** When checking a HiThink NAV snapshot, require the same fund and Shanghai valuation date as the monthly row. An absent date cannot corroborate or contradict the monthly NAV. The exact-date CLI now explains that a missing row in the provider's monthly window is not proof the fund never published a NAV. Wind and US historical-close readers no longer treat an unconfirmed current-day bar as a final close; the US check runs before any provider request. [#107](https://github.com/hpoenixf/fundlix-data/pull/107), [#124](https://github.com/hpoenixf/fundlix-data/pull/124), [#125](https://github.com/hpoenixf/fundlix-data/pull/125), [#126](https://github.com/hpoenixf/fundlix-data/pull/126)
