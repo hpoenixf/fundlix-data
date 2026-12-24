@@ -193,7 +193,10 @@ test('stdio MCP discovers, describes and reads the bundled offline sample', asyn
     assert.equal(initialized.result.serverInfo.name, 'fundlix-data');
     assert.equal(initialized.result.serverInfo.version, manifest.version);
     assert.ok(initialized.result.capabilities.tools);
-    assert.ok(!initialized.result.instructions.includes('SOFR'));
+    assert.match(initialized.result.instructions, /Live SOFR is disabled for this session; offline as-of replay is available/);
+    assert.match(initialized.result.instructions, /Live CPI-U is disabled for this session/);
+    assert.match(initialized.result.instructions, /host operator may restart with --public-sofr/);
+    assert.match(initialized.result.instructions, /host operator may restart with --public-cpi-u/);
     const listed = await server.request(2, 'tools/list');
     assert.deepEqual(
       listed.result.tools.map((tool) => tool.name),
@@ -320,6 +323,30 @@ test('each discovered synthetic series has a directly runnable, dated example', 
     assert.equal(expected.size, 0);
   } finally {
     server.child.kill();
+  }
+});
+
+test('both MCP entrypoints document the offline default and independent public flags without starting a server', () => {
+  const help = (script, args) =>
+    spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: {}, input: '', timeout: 5000 });
+  const direct = help(cli, ['--help']);
+  const alternate = help(fundlixCli, ['--mcp-server', '--help']);
+  for (const result of [direct, alternate]) {
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr, '');
+    assert.match(result.stdout, /Default: offline/);
+    assert.match(result.stdout, /--public-sofr/);
+    assert.match(result.stdout, /--public-cpi-u/);
+    assert.match(result.stdout, /Listing tools or datasets never sends a provider request/);
+  }
+  assert.equal(direct.stdout, alternate.stdout);
+  const usage = help(fundlixCli, ['--help']);
+  assert.equal(usage.status, 0, usage.stderr);
+  assert.match(usage.stdout, /fundlix-data --mcp-server --help/);
+  for (const [script, prefix, expected] of [[cli, [], 2], [fundlixCli, ['--mcp-server'], 1]]) {
+    const invalid = help(script, [...prefix, '--help', '--public-sofr']);
+    assert.equal(invalid.status, expected);
+    assert.equal(invalid.stdout, '');
   }
 });
 
@@ -761,7 +788,12 @@ test('public CPI-U is independently opt-in and dispatches only an explicit month
     for (const script of [cli, fundlixCli]) {
       const server = startServer(script, script === cli ? flags : ['--mcp-server', ...flags]);
       try {
-        await server.request(1, 'initialize', { protocolVersion: '2025-03-26' });
+        const {result: init} = await server.request(1, 'initialize', { protocolVersion: '2025-03-26' });
+        for (const [name, flag] of [['SOFR', '--public-sofr'], ['CPI-U', '--public-cpi-u']]) {
+          assert.ok(init.instructions.includes('Live ' + name + ' is ' + (flags.includes(flag) ? 'enabled' : 'disabled') + ' for this session'));
+          assert.equal(init.instructions.includes('host operator may restart with ' + flag), !flags.includes(flag));
+        }
+        assert.match(init.instructions, /Discovery never sends a provider request/);
         const found = (await server.request(2, 'tools/call', { name: 'list_data' })).result.structuredContent.items;
         assert.equal(found.some((x) => x.id === 'reference-statistics.cpi-u'), flags.includes('--public-cpi-u'));
         const sofr = found.find(x => x.id === 'reference-rates.sofr');
