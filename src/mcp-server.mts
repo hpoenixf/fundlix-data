@@ -9,6 +9,13 @@ import { readSofr } from './us-rates.mts';
 import { readCpiU } from './us-cpi.mts';
 import { fundDay } from './fund-observation.mts';
 
+export const mcpCliHelp =
+  'Usage: fundlix-data-mcp [--public-sofr] [--public-cpi-u]\n' +
+  '       fundlix-data --mcp-server [--public-sofr] [--public-cpi-u]\n' +
+  'Default: offline sample, caller-supplied observations and SOFR as-of replay.\n' +
+  'Public reads require the corresponding flag: --public-sofr (NY Fed), --public-cpi-u (BLS).\n' +
+  'No API key is needed. Listing tools or datasets never sends a provider request.';
+
 const packageVersion: string = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8')
 ).version;
@@ -595,7 +602,14 @@ export function startMcpServer(
             capabilities: { tools: { listChanged: false } },
             serverInfo: { name: 'fundlix-data', version: packageVersion },
             instructions:
-              'Read-only official Data server. The bundled sample is synthetic. Local observations are accepted only when explicitly supplied by the caller.'
+              'Read-only official Data server. The bundled sample is synthetic. Local observations are accepted only when explicitly supplied by the caller. ' +
+              (publicSofr
+                ? 'Live SOFR is enabled for this session. '
+                : 'Live SOFR is disabled for this session; offline as-of replay is available. The host operator may restart with --public-sofr to allow a NY Fed read. ') +
+              (publicCpiU
+                ? 'Live CPI-U is enabled for this session. '
+                : 'Live CPI-U is disabled for this session. The host operator may restart with --public-cpi-u to allow a BLS read. ') +
+              'Discovery never sends a provider request.'
           };
           break;
         }
