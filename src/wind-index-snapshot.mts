@@ -47,11 +47,14 @@ export const majorIndexOwnerContracts = majorIndexIdentities.map((identity) => (
 
 // Local HOST projection, NOT a guess at a Wind response envelope. Only use a same-index
 // response with confirmed identity, units and time. Do not infer "closed" from wall time.
-type SnapshotFields = Readonly<{
+type IndexReadFields = Readonly<{
   source: 'index_data/get_index_price_indicators'; identity: 'response-confirmed' | 'request-only';
-  provenance: 'owner-read' | 'synthetic'; unit: 'index-points';
+  provenance: 'owner-read' | 'synthetic';
   observedOn: string; observationTime: string; retrievedAt: string;
-  session: 'intraday' | 'closed' | 'unknown'; level: string | null;
+  session: 'intraday' | 'closed' | 'unknown';
+}>;
+type SnapshotFields = IndexReadFields & Readonly<{
+  unit: 'index-points'; level: string | null;
   // Optional; include only when the provider actually identifies this field as percent, not a ratio.
   dayChange?: Readonly<{ unit: 'percent'; value: string }> | null;
 }>;
@@ -70,15 +73,14 @@ function utc(t: unknown): asserts t is string {
     /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?Z$/.test(t));
 }
 
-function inspectBoundIndex<const S extends object, E extends SnapshotFields & { schema: string }>(
-  scope: S, on: string, knownAt: string, expectedSchema: E['schema'],
-  matchesIdentity: (row: E) => boolean, input?: E | UnavailableRead
+// Shared evidence validation: independently usable for price and breadth.
+function readBoundIndex<E extends IndexReadFields & { schema: string }>(
+  on: string, knownAt: string, expectedSchema: E['schema'],
+  validateScope: (row: E) => boolean, matchesIdentity: (row: E) => boolean, input?: E | UnavailableRead
 ) {
   check(fundDay(on));
   utc(knownAt);
-  // Trading time does not prove publication time. No other audience, host, or metric is a fallback.
-  const absent = (reason: string) => ({ ...scope, status: 'unavailable' as const, reason,
-    level: null, dayChange: null, observedAt: null, session: null, retrievedAt: null });
+  const absent = (reason: string) => ({ reason } as const);
   if (on > asiaDay(Date.parse(knownAt))) return absent('future-session');
   if (!input) return absent('no-index-read');
   if ('status' in input) {
@@ -86,7 +88,7 @@ function inspectBoundIndex<const S extends object, E extends SnapshotFields & { 
     return absent(input.status);
   }
   check(input.schema === expectedSchema && input.source === 'index_data/get_index_price_indicators' &&
-    input.unit === 'index-points' && (input.provenance === 'owner-read' || input.provenance === 'synthetic'));
+    validateScope(input) && (input.provenance === 'owner-read' || input.provenance === 'synthetic'));
   if (input.identity !== 'response-confirmed' || !matchesIdentity(input)) return absent('unconfirmed-index');
   check(fundDay(input.observedOn) && typeof input.observationTime === 'string' &&
     /^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(input.observationTime) &&
@@ -96,6 +98,19 @@ function inspectBoundIndex<const S extends object, E extends SnapshotFields & { 
   check(Date.parse(observedAt) <= Date.parse(input.retrievedAt));
   if (Date.parse(input.retrievedAt) > Date.parse(knownAt)) return absent('not-known-at-cutoff');
   if (input.observedOn !== on) return absent('different-trading-day');
+  return { input, observedAt } as const;
+}
+
+function inspectBoundIndex<const S extends object, E extends SnapshotFields & { schema: string }>(
+  scope: S, on: string, knownAt: string, expectedSchema: E['schema'],
+  matchesIdentity: (row: E) => boolean, evidence?: E | UnavailableRead
+) {
+  // Trading time does not prove publication time. No other audience, host, or metric is a fallback.
+  const absent = (reason: string) => ({ ...scope, status: 'unavailable' as const, reason,
+    level: null, dayChange: null, observedAt: null, session: null, retrievedAt: null });
+  const bound = readBoundIndex(on, knownAt, expectedSchema, (row: E) => row.unit === 'index-points', matchesIdentity, evidence);
+  if ('reason' in bound) return absent(bound.reason);
+  const { input, observedAt } = bound;
   if (input.level === null) return absent('missing-index-level');
   check(typeof input.level === 'string' && decimalPattern.test(input.level) && Number(input.level) > 0);
   // A deliberately wide guard catches scale mix-ups, not an exchange limit or proof of truth.
@@ -132,4 +147,54 @@ export function inspectMajorIndexSnapshot(
     publishedAt: null, allMarketBreadth: null, allMarketTurnover: null } as const;
   return inspectBoundIndex(scope, on, knownAt, 'wind-major-index-snapshot@1',
     (row: WindMajorIndexEvidence) => row.indexCode === spec.indexCode && row.exchange === spec.exchange, input);
+}
+
+// The documented Wind counts are for the queried index, never an all-market universe.
+const breadthIndexes = '最新交易日,交易时间,交易状态,上涨家数,下跌家数,平盘家数';
+export type IndexBreadthId = 'csi300' | MajorIndexId;
+export const indexBreadthOwnerContracts = [
+  { id: 'csi300', coverage: csi300OwnerContract.scope, venueScope: 'Shanghai-and-Shenzhen-index-constituents',
+    requestIdentity: csi300OwnerContract.params.arguments.windcode },
+  ...majorIndexIdentities.map(spec => ({ id: spec.id, coverage: spec.scope, venueScope: spec.venueScope,
+    requestIdentity: spec.name }))
+].map(spec => ({
+  ...spec, issuer: 'Wind', domain: 'index_data', audience: 'owner-only',
+  entitlement: 'unknown-until-provider-read', mode: 'contract-only', endpoint, method: 'tools/call',
+  params: { name: 'get_index_price_indicators', arguments: { windcode: spec.requestIdentity, indexes: breadthIndexes } },
+  constituentScope: 'index-constituents', unit: 'constituents', timeZone: 'Asia/Shanghai'
+} as const));
+
+export type WindIndexBreadthEvidence = IndexReadFields & Readonly<{
+  schema: 'wind-index-breadth@1'; unit: 'constituents'; constituentScope: 'index-constituents';
+  advancing: number | null; declining: number | null; unchanged: number | null;
+}> & (Readonly<{ windCode: '000300.SH'; indexCode?: never; exchange?: never }> | Readonly<{ windCode?: never; indexCode: string; exchange: 'SSE' | 'SZSE' }>);
+
+export function inspectIndexBreadth(id: IndexBreadthId, on: string, knownAt: string, evidence?: WindIndexBreadthEvidence | UnavailableRead) {
+  const spec = majorIndexIdentities.find(x => x.id === id);
+  check(id === 'csi300' || spec !== undefined);
+  const scope = {
+    requestedOn: on, knownAt, indexId: id, coverage: spec?.scope ?? csi300OwnerContract.scope,
+    venueScope: spec?.venueScope ?? 'Shanghai-and-Shenzhen-index-constituents',
+    constituentScope: 'index-constituents', unit: 'constituents', timeZone: 'Asia/Shanghai',
+    publishedAt: null, allMarketBreadth: null, allMarketTurnover: null
+  } as const;
+  const absent = (reason: string) => ({ ...scope, status: 'unavailable' as const, reason,
+    advancing: null, declining: null, unchanged: null, allCountsReported: false,
+    observedAt: null, retrievedAt: null, session: null });
+  const bound = readBoundIndex(on, knownAt, 'wind-index-breadth@1',
+    (row: WindIndexBreadthEvidence) => row.unit === 'constituents' && row.constituentScope === 'index-constituents',
+    row => spec === undefined
+      ? row.windCode === '000300.SH' && !('indexCode' in row) && !('exchange' in row)
+      : !('windCode' in row) && row.indexCode === spec.indexCode && row.exchange === spec.exchange,
+    evidence);
+  if ('reason' in bound) return absent(bound.reason);
+  const { input, observedAt } = bound;
+  const { advancing, declining, unchanged } = input;
+  const counts = [advancing, declining, unchanged];
+  for (const count of counts) check(count === null || (Number.isSafeInteger(count) && count >= 0));
+  if (counts.every(count => count === null)) return absent('missing-index-breadth');
+  // Do not infer a missing count, sum a market, or treat a classified count as membership size.
+  return { ...scope, status: input.provenance === 'synthetic' ? 'sample-only' : 'available',
+    provenance: input.provenance, source: input.source, observedAt, retrievedAt: input.retrievedAt,
+    advancing, declining, unchanged, allCountsReported: counts.every(count => count !== null), session: input.session } as const;
 }

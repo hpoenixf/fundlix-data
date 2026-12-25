@@ -81,6 +81,7 @@ export {
 export { selectSofrAsOf } from './sofr-history.mts';
 export {
   csi300OwnerContract, inspectCsi300Snapshot, type WindCsi300Evidence,
-  majorIndexOwnerContracts, inspectMajorIndexSnapshot, type MajorIndexId, type WindMajorIndexEvidence
+  majorIndexOwnerContracts, inspectMajorIndexSnapshot, type MajorIndexId, type WindMajorIndexEvidence,
+  indexBreadthOwnerContracts, inspectIndexBreadth, type IndexBreadthId, type WindIndexBreadthEvidence
 } from './wind-index-snapshot.mts';
 export { compareFundColumnBasis, type FundColumn } from './fund-column-basis.mts';

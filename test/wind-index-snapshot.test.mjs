@@ -164,3 +164,85 @@ test('major index missing, wrong source/unit, time and stale value fail independ
   assert.equal(read({}).dayChange, null);
   assert.deepEqual(read({ dayChange: { unit: 'percent', value: '0' } }).dayChange, { unit: 'percent', value: '0' });
 });
+
+test('breadth route describes only confirmed index constituents, not a public data source', async () => {
+  const { indexBreadthOwnerContracts } = await import('../src/index.mts');
+  const route = findRoute('指数成分涨跌家数查询能力').route;
+  assert.equal(route.entry, 'owner-contract-only');
+  assert.equal(route.liveInDataPackage, false);
+  assert.equal(route.permission, 'wind-index-owner-entitlement-unverified');
+  assert.deepEqual(indexBreadthOwnerContracts.map(x => x.id), ['csi300', 'sse-composite', 'szse-component', 'chinext']);
+  for (const x of indexBreadthOwnerContracts) {
+    assert.equal(x.audience, 'owner-only');
+    assert.equal(x.entitlement, 'unknown-until-provider-read');
+    assert.equal(x.constituentScope, 'index-constituents');
+    assert.equal(x.params.arguments.indexes, '最新交易日,交易时间,交易状态,上涨家数,下跌家数,平盘家数');
+    assert.equal(x.params.arguments.windcode, x.requestIdentity);
+  }
+  for (const q of ['今天A股全市场成交额', '今天A股全市场涨跌家数']) {
+    assert.equal(findRoute(q).status, 'unsupported');
+  }
+});
+
+test('breadth uses each confirmed index independently; zero and missing are different', async () => {
+  const { inspectIndexBreadth } = await import('../src/index.mts');
+  const x = { schema: 'wind-index-breadth@1', source: 'index_data/get_index_price_indicators',
+    identity: 'response-confirmed', provenance: 'synthetic', unit: 'constituents',
+    constituentScope: 'index-constituents', observedOn: day, observationTime: '14:00:00',
+    retrievedAt: cutoff, session: 'intraday', advancing: 0, declining: 20, unchanged: null };
+  const identities = [
+    ['csi300', { windCode: '000300.SH' }],
+    ['sse-composite', { indexCode: '000001', exchange: 'SSE' }],
+    ['szse-component', { indexCode: '399001', exchange: 'SZSE' }],
+    ['chinext', { indexCode: '399006', exchange: 'SZSE' }]
+  ];
+  for (const [id, identity] of identities) {
+    const row = { ...x, ...identity };
+    const r = inspectIndexBreadth(id, day, cutoff, row);
+    assert.equal(r.status, 'sample-only');
+    assert.equal(r.indexId, id); assert.equal(r.advancing, 0);
+    assert.equal(r.declining, 20); assert.equal(r.unchanged, null);
+    assert.equal(r.allCountsReported, false); assert.equal(r.session, 'intraday');
+    assert.equal(r.publishedAt, null); assert.equal(r.allMarketBreadth, null);
+    assert.equal(r.allMarketTurnover, null); assert.equal(r.level, undefined);
+    const full = inspectIndexBreadth(id, day, cutoff, { ...row, unchanged: 0 });
+    assert.equal(full.allCountsReported, true);
+    for (const [other] of identities.filter(([k]) => k !== id)) {
+      assert.equal(inspectIndexBreadth(other, day, cutoff, row).reason, 'unconfirmed-index');
+    }
+  }
+});
+
+test('breadth rejects stale or unconfirmed evidence and invalid count or scope, without fallbacks', async () => {
+  const { inspectIndexBreadth } = await import('../src/index.mts');
+  const x = { schema: 'wind-index-breadth@1', source: 'index_data/get_index_price_indicators',
+    identity: 'response-confirmed', provenance: 'synthetic', unit: 'constituents',
+    constituentScope: 'index-constituents', observedOn: day, observationTime: '14:00:00',
+    retrievedAt: cutoff, session: 'unknown', advancing: 25, declining: 0, unchanged: 1,
+    indexCode: '399006', exchange: 'SZSE' };
+  const read = patch => inspectIndexBreadth('chinext', day, cutoff, { ...x, ...patch });
+  assert.equal(inspectIndexBreadth('chinext', day, cutoff).reason, 'no-index-read');
+  for (const status of ['forbidden', 'missing', 'unavailable']) {
+    assert.equal(inspectIndexBreadth('chinext', day, cutoff, { status }).reason, status);
+  }
+  for (const [patch, reason] of [
+    [{ advancing: null, declining: null, unchanged: null }, 'missing-index-breadth'],
+    [{ observedOn: '2024-12-31' }, 'different-trading-day'],
+    [{ retrievedAt: '2025-01-02T07:11:00Z' }, 'not-known-at-cutoff'],
+    [{ identity: 'request-only' }, 'unconfirmed-index'], [{ exchange: 'SSE' }, 'unconfirmed-index']
+  ]) {
+    const r = read(patch); assert.equal(r.status, 'unavailable');
+    assert.equal(r.reason, reason); assert.equal(r.advancing, null);
+  }
+  for (const patch of [
+    { advancing: -1 }, { advancing: '25' }, { declining: 0.5 }, { unchanged: undefined },
+    { advancing: Number.MAX_SAFE_INTEGER + 1 }, { unit: 'percent' },
+    { constituentScope: 'all-A-shares' }, { source: 'fund_data/get_fund_kline' },
+    { observationTime: '26:00:00' }, { retrievedAt: '2025-01-02T05:59:59Z' }
+  ]) assert.throws(() => read(patch), { code: 'FUND_DATA_INVALID_CONTRACT' });
+  assert.equal(inspectIndexBreadth('chinext', '2025-01-03', '2025-01-02T15:59:59Z').reason, 'future-session');
+  assert.equal(read({}).session, 'unknown');
+  const mixed = { ...x, windCode: '000300.SH' };
+  assert.equal(inspectIndexBreadth('csi300', day, cutoff, mixed).reason, 'unconfirmed-index');
+  assert.equal(inspectIndexBreadth('chinext', day, cutoff, mixed).reason, 'unconfirmed-index');
+});
