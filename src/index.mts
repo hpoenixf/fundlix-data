@@ -79,5 +79,8 @@ export {
   type Wage
 } from './china-statistics.mts';
 export { selectSofrAsOf } from './sofr-history.mts';
-export { csi300OwnerContract, inspectCsi300Snapshot, type WindCsi300Evidence } from './wind-index-snapshot.mts';
+export {
+  csi300OwnerContract, inspectCsi300Snapshot, type WindCsi300Evidence,
+  majorIndexOwnerContracts, inspectMajorIndexSnapshot, type MajorIndexId, type WindMajorIndexEvidence
+} from './wind-index-snapshot.mts';
 export { compareFundColumnBasis, type FundColumn } from './fund-column-basis.mts';

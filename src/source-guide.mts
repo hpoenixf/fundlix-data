@@ -9,6 +9,14 @@ export const routes = [
     next: 'Verify index_data/get_index_price_indicators in the authorized owner host. No standalone live command.'
   },
   {
+    id: 'wind-major-index-snapshots',
+    questions: ['Major China index snapshot capabilities', '主要A股指数快照能力'],
+    entry: 'owner-contract-only', metric: 'major-china-index-snapshots', liveInDataPackage: false,
+    accountRequired: true, permission: 'wind-index-owner-entitlement-unverified', variables: [],
+    official: 'https://github.com/Wind-Alice/AliceMarket/blob/ab8fa4cfc7904fa28d2a7297cd293d192eda3b5e/skills/wind-mcp-skill/references/index.md',
+    next: 'Inspect each entitled index independently in the authorized owner host; no standalone live command or market-wide totals.'
+  },
+  {
     id: 'sofr',
     questions: ['SOFR', '查询 SOFR', 'Where can I find SOFR?', '如何查询 SOFR？'],
     entry: 'standalone',

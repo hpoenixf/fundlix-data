@@ -79,3 +79,88 @@ test('implausible CSI 300 scale is quarantined, not a very large quote', () => {
     assert.equal(read({ level }).status, 'sample-only');
   assert.throws(() => read({ level: '1000000000000' }), { code: 'FUND_DATA_INVALID_CONTRACT' });
 });
+
+test('major China index route is a public contract, not authorization or a market-wide feed', async () => {
+  const { majorIndexOwnerContracts } = await import('../src/index.mts');
+  const route = findRoute('主要A股指数快照能力').route;
+  assert.equal(route.entry, 'owner-contract-only');
+  assert.equal(route.liveInDataPackage, false);
+  assert.equal(route.permission, 'wind-index-owner-entitlement-unverified');
+  assert.deepEqual(majorIndexOwnerContracts.map(({id, indexCode, exchange, name}) => [id, indexCode, exchange, name]), [
+    ['sse-composite', '000001', 'SSE', '上证综合指数'],
+    ['szse-component', '399001', 'SZSE', '深证成指'],
+    ['chinext', '399006', 'SZSE', '创业板指']
+  ]);
+  for (const c of majorIndexOwnerContracts) {
+    assert.equal(c.audience, 'owner-only');
+    assert.equal(c.entitlement, 'unknown-until-provider-read');
+    assert.equal(c.mode, 'contract-only');
+    assert.equal(c.endpoint, csi300OwnerContract.endpoint);
+    assert.equal(c.params.name, csi300OwnerContract.params.name);
+    assert.equal(c.params.arguments.indexes, csi300OwnerContract.params.arguments.indexes);
+    assert.equal(c.params.arguments.windcode, c.name);
+    assert.match(c.identitySource, /^https:\/\/www\.(sse\.com\.cn|cnindex\.com\.cn)\//);
+  }
+  for (const q of ['今天A股全市场成交额', '今天A股全市场涨跌家数']) {
+    assert.equal(findRoute(q).status, 'unsupported');
+    assert.equal(findRoute(q).guidance.observation, null);
+  }
+});
+
+test('each bound index preserves its own independently confirmed evidence and venue, without aggregation', async () => {
+  const { majorIndexOwnerContracts, inspectMajorIndexSnapshot } = await import('../src/index.mts');
+  // No provider response or quote: distinct synthetic values test the identity boundary.
+  const { windCode, schema, ...rest } = sample;
+  const input = { ...rest, schema: 'wind-major-index-snapshot@1', session: 'intraday',
+    observationTime: '14:00:00', dayChange: { unit: 'percent', value: '-1.25' } };
+  for (const [i, c] of majorIndexOwnerContracts.entries()) {
+    const x = { ...input, indexCode: c.indexCode, exchange: c.exchange, level: String(1234 + i) };
+    const r = inspectMajorIndexSnapshot(c.id, day, cutoff, x);
+    assert.equal(r.status, 'sample-only');
+    assert.equal(r.indexId, c.id); assert.equal(r.indexCode, c.indexCode); assert.equal(r.exchange, c.exchange);
+    assert.equal(r.coverage, c.scope); assert.equal(r.venueScope, c.venueScope);
+    assert.equal(r.identitySource, c.identitySource);
+    assert.equal(r.level, x.level); assert.equal(r.observedAt, `${day}T14:00:00+08:00`);
+    assert.equal(r.session, 'intraday'); assert.equal(r.retrievedAt, cutoff);
+    assert.deepEqual(r.dayChange, x.dayChange);
+    assert.equal(r.publishedAt, null); assert.equal(r.allMarketBreadth, null); assert.equal(r.allMarketTurnover, null);
+    for (const other of majorIndexOwnerContracts.filter((v) => v.id !== c.id)) {
+      const wrong = inspectMajorIndexSnapshot(other.id, day, cutoff, x);
+      assert.equal(wrong.reason, 'unconfirmed-index'); assert.equal(wrong.level, null);
+    }
+    for (const patch of [{ exchange: c.exchange === 'SSE' ? 'SZSE' : 'SSE' },
+      { indexCode: '510300' }, { identity: 'request-only' }]) {
+      const wrong = inspectMajorIndexSnapshot(c.id, day, cutoff, {...x, ...patch});
+      assert.equal(wrong.reason, 'unconfirmed-index'); assert.equal(wrong.level, null);
+    }
+  }
+  assert.throws(() => inspectMajorIndexSnapshot('total-market', day, cutoff), { code: 'FUND_DATA_INVALID_CONTRACT' });
+});
+
+test('major index missing, wrong source/unit, time and stale value fail independently of other indices', async () => {
+  const { inspectMajorIndexSnapshot } = await import('../src/index.mts');
+  const { windCode, schema, ...rest } = sample;
+  const x = { ...rest, schema: 'wind-major-index-snapshot@1', indexCode: '399006', exchange: 'SZSE' };
+  const read = (patch) => inspectMajorIndexSnapshot('chinext', day, cutoff, { ...x, ...patch });
+  assert.equal(inspectMajorIndexSnapshot('chinext', day, cutoff).reason, 'no-index-read');
+  for (const status of ['forbidden', 'missing', 'unavailable']) {
+    const r = inspectMajorIndexSnapshot('chinext', day, cutoff, { status });
+    assert.equal(r.reason, status); assert.equal(r.level, null);
+  }
+  for (const [patch, reason] of [[{ level: null }, 'missing-index-level'],
+    [{ observedOn: '2024-12-31' }, 'different-trading-day'],
+    [{ retrievedAt: '2025-01-02T07:11:00Z' }, 'not-known-at-cutoff'],
+    [{ level: '1000000' }, 'unverified-level-scale']]) {
+    const r = read(patch); assert.equal(r.status, 'unavailable'); assert.equal(r.reason, reason); assert.equal(r.level, null);
+  }
+  assert.equal(inspectMajorIndexSnapshot('chinext', '2025-01-03', '2025-01-02T15:59:59Z').reason, 'future-session');
+  for (const patch of [{ source: 'fund_data/get_fund_kline' }, { unit: 'CNY' },
+    { schema: 'wind-csi300-snapshot@1' }, { observedOn: '2025-02-30' },
+    { observationTime: '26:00:00' }, { retrievedAt: '2025-01-02T06:59:59Z' },
+    { dayChange: { unit: 'ratio', value: '0.01' } }, { level: '0' }]) {
+    assert.throws(() => read(patch), { code: 'FUND_DATA_INVALID_CONTRACT' });
+  }
+  assert.equal(read({}).session, 'unknown');
+  assert.equal(read({}).dayChange, null);
+  assert.deepEqual(read({ dayChange: { unit: 'percent', value: '0' } }).dayChange, { unit: 'percent', value: '0' });
+});

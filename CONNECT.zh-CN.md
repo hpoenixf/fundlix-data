@@ -140,6 +140,7 @@ This product uses the FRED® API but is not endorsed or certified by the Federal
 | 传给 `./node_modules/.bin/fundlix-data route` 的问法 | 入口 | 官方指引 | 执行环境变量名 |
 | --- | --- | --- | --- |
 | 沪深300指数快照能力 | owner-contract-only | https://github.com/Wind-Alice/AliceMarket/blob/ab8fa4cfc7904fa28d2a7297cd293d192eda3b5e/skills/wind-mcp-skill/references/index.md | — |
+| 主要A股指数快照能力 | owner-contract-only | https://github.com/Wind-Alice/AliceMarket/blob/ab8fa4cfc7904fa28d2a7297cd293d192eda3b5e/skills/wind-mcp-skill/references/index.md | — |
 | 查询 SOFR | standalone | https://www.newyorkfed.org/markets/reference-rates/sofr | — |
 | 美国 CPI-U 指数 | standalone | https://data.bls.gov/timeseries/CUUR0000SA0 | — |
 | 欧洲央行每欧元兑美元参考汇率 | standalone | https://data.ecb.europa.eu/ | — |
