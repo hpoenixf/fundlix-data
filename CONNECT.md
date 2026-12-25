@@ -137,6 +137,7 @@ From the project where you installed the pinned package in step 1, run `./node_m
 | --- | --- | --- | --- |
 | CSI 300 index snapshot capability | owner-contract-only | https://github.com/Wind-Alice/AliceMarket/blob/ab8fa4cfc7904fa28d2a7297cd293d192eda3b5e/skills/wind-mcp-skill/references/index.md | — |
 | Major China index snapshot capabilities | owner-contract-only | https://github.com/Wind-Alice/AliceMarket/blob/ab8fa4cfc7904fa28d2a7297cd293d192eda3b5e/skills/wind-mcp-skill/references/index.md | — |
+| Index constituent breadth capability | owner-contract-only | https://github.com/Wind-Alice/AliceMarket/blob/ab8fa4cfc7904fa28d2a7297cd293d192eda3b5e/skills/wind-mcp-skill/references/index-indicators.md | — |
 | SOFR | standalone | https://www.newyorkfed.org/markets/reference-rates/sofr | — |
 | US CPI-U index | standalone | https://data.bls.gov/timeseries/CUUR0000SA0 | — |
 | ECB USD per EUR reference rate | standalone | https://data.ecb.europa.eu/ | — |
