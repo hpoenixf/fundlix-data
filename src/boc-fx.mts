@@ -1,5 +1,6 @@
 import { FundDataError } from './errors.mts';
 import { parseInput } from './input.mts';
+import { awaitReferenceResponse, discardResponse, readResponseBytes } from './http-read.mts';
 import { fundDay } from './fund-observation.mts';
 
 // Official, daily indicative reference rate. Not a fund NAV, trade price or end-of-day quote.
@@ -51,49 +52,34 @@ export async function readBankOfCanadaUsdCad(
   });
   const deadline = AbortSignal.timeout(12000);
   try {
-    const response = await fetchImpl(url, {
+    const response = await awaitReferenceResponse(() => fetchImpl(url, {
       method: 'GET',
       headers: { Accept: 'application/json' },
       redirect: 'error',
       credentials: 'omit',
       signal: deadline
-    });
+    }), deadline);
     if (deadline.aborted) {
-      void response.body?.cancel().catch(() => {});
+      discardResponse(response);
       return result('unavailable');
     }
     if (response.redirected || response.headers.has('Content-Range')) {
-      void response.body?.cancel().catch(() => {});
+      discardResponse(response);
       return result('unavailable');
     }
     if (response.status !== 200 || !response.body) {
-      await response.body?.cancel();
+      discardResponse(response);
       return result(response.status === 429 ? 'rate-limited' : 'unavailable');
     }
     if (
       Number(response.headers.get('content-length')) > limit ||
       !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '')
     ) {
-      await response.body.cancel();
+      discardResponse(response);
       return result('unavailable');
     }
-    const reader = response.body.getReader();
-    let size = 0;
-    const chunks: Uint8Array[] = [];
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        deadline.throwIfAborted();
-        if (done) break;
-        size += value.byteLength;
-        if (size > limit) return result('unavailable');
-        chunks.push(value);
-      }
-    } finally {
-      void reader.cancel().catch(() => {});
-      reader.releaseLock();
-    }
-    const payload = parseInput(Buffer.concat(chunks)) as { observations?: unknown };
+    const payload = parseInput(await readResponseBytes(response, limit, deadline)) as { observations?: unknown };
+    deadline.throwIfAborted();
     if (!Array.isArray(payload?.observations)) return result('unavailable');
     const rows = payload.observations;
     if (rows.length === 0) return result('not-reported', null, true);

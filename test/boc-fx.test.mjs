@@ -147,3 +147,57 @@ for (const mode of ['range', 'redirect']) {
     assert.equal(disposed, true);
   });
 }
+
+async function completes(pending) {
+  let timer;
+  try {
+    return await Promise.race([pending, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Error('FX reader did not stop waiting')), 1000);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+
+test('Bank of Canada deadline stops waiting for an abort-ignoring transport or stalled body', async t => {
+  const nativeTimeout = AbortSignal.timeout;
+  t.mock.method(AbortSignal, 'timeout', ms => {
+    assert.equal(ms, 12000);
+    return nativeTimeout(15);
+  });
+  let finish, calls = 0, disposed = false, consumed = false;
+  const first = read(date, () => {
+    calls++;
+    return new Promise(resolve => { finish = resolve; });
+  });
+  const result = await completes(first);
+  assert.equal(result.status, 'unavailable');
+  assert.deepEqual([result.value, result.observedOn, result.retrievedAt], [null, null, null]);
+  finish(new Response(new ReadableStream({
+    pull() { consumed = true; },
+    cancel() { disposed = true; return Promise.reject(Error('private late cleanup')); }
+  }, { highWaterMark: 0 })));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls, 1);
+  assert.equal(consumed, false);
+  assert.equal(disposed, true);
+
+  let bodyCancelled = false;
+  const second = await completes(read(date, async () => new Response(new ReadableStream({
+    pull() { return new Promise(() => {}); },
+    cancel() { bodyCancelled = true; return new Promise(() => {}); }
+  }, { highWaterMark: 0 }), { headers: { 'content-type': 'application/json' } })));
+  assert.equal(second.status, 'unavailable');
+  assert.equal(second.value, null);
+  assert.equal(second.retrievedAt, null);
+  assert.equal(bodyCancelled, true);
+});
+
+test('Bank of Canada does not await uncooperative cleanup before reporting a timely throttle', async () => {
+  let cancelled = false;
+  const result = await completes(read(date, async () => new Response(new ReadableStream({
+    cancel() { cancelled = true; return new Promise(() => {}); }
+  }, { highWaterMark: 0 }), { status: 429 })));
+  assert.equal(result.status, 'rate-limited');
+  assert.equal(result.value, null);
+  assert.equal(result.retrievedAt, null);
+  assert.equal(cancelled, true);
+});

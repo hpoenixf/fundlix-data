@@ -1,5 +1,6 @@
 import { FundDataError } from './errors.mts';
 import { fundDay } from './fund-observation.mts';
+import { awaitReferenceResponse, discardResponse, readResponseBytes } from './http-read.mts';
 
 const ecb = 'EXR.D.USD.EUR.SP00.A';
 const bundesbank = 'BBEX3.D.USD.EUR.BB.AC.000';
@@ -36,22 +37,22 @@ export async function checkEuroReferenceRate(date: string, fetchImpl: typeof fet
     const base = { series, url, requestedOn: date };
     const deadline = AbortSignal.timeout(12000);
     try {
-      const response = await fetchImpl(url, {
+      const response = await awaitReferenceResponse(() => fetchImpl(url, {
         method: 'GET',
         credentials: 'omit',
         redirect: 'error',
         signal: deadline
-      });
+      }), deadline);
       if (deadline.aborted) {
-        void response.body?.cancel().catch(() => {});
+        discardResponse(response);
         deadline.throwIfAborted();
       }
       if (response.redirected || response.headers.has('Content-Range')) {
-        void response.body?.cancel().catch(() => {});
+        discardResponse(response);
         return { ...base, status: 'unavailable', value: null, observedOn: null };
       }
       if (response.status !== 200 || !response.body) {
-        await response.body?.cancel();
+        discardResponse(response);
         return {
           ...base,
           status: response.status === 429 ? 'rate-limited' : 'unavailable',
@@ -59,17 +60,10 @@ export async function checkEuroReferenceRate(date: string, fetchImpl: typeof fet
           observedOn: null
         };
       }
-      const chunks: Uint8Array[] = [];
-      let size = 0;
-      for await (const chunk of response.body) {
-        deadline.throwIfAborted();
-        size += chunk.length;
-        if (size > 32768) throw Error('oversize');
-        chunks.push(chunk);
-      }
+      const bytes = await readResponseBytes(response, 32768, deadline);
       deadline.throwIfAborted();
       const lines = new TextDecoder('utf-8', { fatal: true })
-        .decode(Buffer.concat(chunks))
+        .decode(bytes)
         .trimEnd()
         .split(/\r?\n/);
       const value = parse(lines, date, series);

@@ -115,3 +115,56 @@ for (const mode of ['range', 'redirect']) {
     });
   }
 }
+
+async function completes(pending) {
+  let timer;
+  try {
+    return await Promise.race([pending, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Error('FX comparison did not stop waiting')), 1000);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+
+test('a stalled EUR channel ends at its own deadline without discarding the completed source', async t => {
+  const nativeTimeout = AbortSignal.timeout;
+  t.mock.method(AbortSignal, 'timeout', ms => {
+    assert.equal(ms, 12000);
+    return nativeTimeout(15);
+  });
+  for (const mode of ['fetch', 'body']) {
+    let calls = 0, fail, bodyCancelled = false;
+    const result = await completes(check(date, async url => {
+      calls++;
+      if (url.startsWith('https://data-api.ecb.europa.eu/')) return new Response(ecb);
+      if (mode === 'fetch') return new Promise((_, reject) => { fail = reject; });
+      return new Response(new ReadableStream({
+        pull() { return new Promise(() => {}); },
+        cancel() { bodyCancelled = true; return new Promise(() => {}); }
+      }, { highWaterMark: 0 }));
+    }));
+    assert.equal(calls, 2);
+    assert.equal(result.status, 'incomplete');
+    assert.equal(result.sources[0].value, '1.2345');
+    assert.equal(result.sources[1].status, 'unavailable');
+    assert.equal(result.sources[1].value, null);
+    assert.equal(result.sources[1].observedOn, null);
+    assert.equal(result.sources[1].retrievedAt, undefined);
+    if (mode === 'fetch') {
+      fail(Error('private late transport failure'));
+      await new Promise(resolve => setImmediate(resolve));
+    } else assert.equal(bodyCancelled, true);
+  }
+});
+
+test('a timely EUR throttle does not hold the other fixing behind response cleanup', async () => {
+  let cancelled = false;
+  const rateLimited = new Response(new ReadableStream({
+    cancel() { cancelled = true; return new Promise(() => {}); }
+  }, { highWaterMark: 0 }), { status: 429 });
+  const result = await completes(check(date, fake(ecb, rateLimited)));
+  assert.equal(result.status, 'incomplete');
+  assert.equal(result.sources[0].value, '1.2345');
+  assert.equal(result.sources[1].status, 'rate-limited');
+  assert.equal(result.sources[1].value, null);
+  assert.equal(cancelled, true);
+});
