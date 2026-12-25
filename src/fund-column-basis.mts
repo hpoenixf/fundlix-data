@@ -1,6 +1,7 @@
 import {
   fundDay,
   fundObservation,
+  observationMethodUnspecified,
   selectFundObservation,
   type FundIdentity,
   type FundObservation
@@ -177,8 +178,7 @@ function describe(input: FundColumn, knownBy: string) {
 
 function unknownBasis(column: ColumnDescription) {
   return (
-    column.metric === 'adjusted-nav' ||
-    column.metric === 'cumulative-nav' ||
+    observationMethodUnspecified(column.metric) ||
     (column.metric === 'provider-adjusted' && column.basis === null) ||
     (column.contract === 'fund-record' &&
       column.metric !== 'cash-distribution' &&

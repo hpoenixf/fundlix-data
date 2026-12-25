@@ -8,6 +8,11 @@ export type FundIdentity = Readonly<{
 }>;
 export type FundMetric =
   'unit-nav' | 'cumulative-nav' | 'adjusted-nav' | 'close' | 'holding-weight';
+// The observation schema records these broad labels, not how providers adjust
+// or account for distributions. A numeric match cannot establish the method.
+export function observationMethodUnspecified(metric: string) {
+  return metric === 'cumulative-nav' || metric === 'adjusted-nav';
+}
 // Both MCP discovery and execution use this range-query contract.
 export const fundHistoryMetrics = ['unit-nav', 'cumulative-nav', 'adjusted-nav', 'close'] as const satisfies readonly FundMetric[];
 export type ObservationStatus =
