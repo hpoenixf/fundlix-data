@@ -534,10 +534,6 @@ function errorResponse(id: unknown, code: number, message: string) {
   return { jsonrpc: '2.0', id: validRequestId(id) ? id : null, error: { code, message } };
 }
 
-function reply(message: unknown, output: NodeJS.WritableStream) {
-  output.write(JSON.stringify(message) + '\n');
-}
-
 export function startMcpServer(
   options: {
     publicSofr?: boolean;
@@ -556,24 +552,53 @@ export function startMcpServer(
     readSofrImpl: options.readSofrImpl ?? readSofr,
     publicSofr
   };
-  const output = options.output ?? process.stdout;
+  const output = (options.output ?? process.stdout) as NodeJS.WritableStream & {
+    writableEnded?: boolean;
+    destroyed?: boolean;
+  };
   const input = createInterface({ input: options.input ?? process.stdin, crlfDelay: Infinity });
   const pendingReads = new Map<string | number, AbortController>();
+  let outputClosed = false;
+  // Input EOF can be a normal half-close: the client may still expect replies.
+  // Once the output cannot accept them, this session alone stops local work.
+  const stopOutput = () => {
+    if (outputClosed) return;
+    outputClosed = true;
+    for (const read of pendingReads.values()) read.abort();
+    pendingReads.clear();
+    input.close();
+  };
+  output.once('finish', stopOutput);
+  output.once('close', stopOutput);
+  output.on('error', stopOutput);
+  const canReply = () => {
+    if (outputClosed || output.writableEnded || output.destroyed) {
+      stopOutput();
+      return false;
+    }
+    return true;
+  };
+  const reply = (message: unknown) => {
+    if (!canReply()) return;
+    const frame = JSON.stringify(message) + '\n';
+    try { output.write(frame); } catch { stopOutput(); }
+  };
   let negotiatedProtocol: string | undefined;
   input.on('line', async (line) => {
+    if (!canReply()) return;
     if (Buffer.byteLength(line) > 512 * 1024) {
-      reply(errorResponse(null, -32600, 'Request too large'), output);
+      reply(errorResponse(null, -32600, 'Request too large'));
       return;
     }
     let rawRequest: unknown;
     try {
       rawRequest = JSON.parse(line) as unknown;
     } catch {
-      reply(errorResponse(null, -32700, 'Parse error'), output);
+      reply(errorResponse(null, -32700, 'Parse error'));
       return;
     }
     if (!object(rawRequest)) {
-      reply(errorResponse(null, -32600, 'Invalid request'), output);
+      reply(errorResponse(null, -32600, 'Invalid request'));
       return;
     }
     const request = rawRequest as JsonRpcRequest;
@@ -581,7 +606,7 @@ export function startMcpServer(
       request.jsonrpc !== '2.0' ||
       typeof request.method !== 'string'
     ) {
-      reply(errorResponse(request.id, -32600, 'Invalid request'), output);
+      reply(errorResponse(request.id, -32600, 'Invalid request'));
       return;
     }
     if (request.id === undefined) {
@@ -595,7 +620,7 @@ export function startMcpServer(
     }
     const id = request.id;
     if (!validRequestId(id) || pendingReads.has(id)) {
-      reply(errorResponse(null, -32600, 'Invalid request'), output);
+      reply(errorResponse(null, -32600, 'Invalid request'));
       return;
     }
     let read: AbortController | undefined;
@@ -669,10 +694,10 @@ export function startMcpServer(
           result = await callTool(request.params, context, beginPublicRead);
           break;
         default:
-          reply(errorResponse(request.id, -32601, 'Method not found'), output);
+          reply(errorResponse(request.id, -32601, 'Method not found'));
           return;
       }
-      if (!read?.signal.aborted) reply({ jsonrpc: '2.0', id, result }, output);
+      if (!read?.signal.aborted) reply({ jsonrpc: '2.0', id, result });
     } catch (error) {
       if (read?.signal.aborted) return;
       if (request.method === 'tools/call') {
@@ -695,11 +720,10 @@ export function startMcpServer(
               isError: true,
               structuredContent: diagnostic ? { error: message, diagnostic } : { error: message }
             }
-          },
-          output
+          }
         );
       } else {
-        reply(errorResponse(request.id, -32602, 'Invalid params'), output);
+        reply(errorResponse(request.id, -32602, 'Invalid params'));
       }
     } finally {
       if (read) pendingReads.delete(id);
