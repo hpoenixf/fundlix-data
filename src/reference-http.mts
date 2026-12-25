@@ -51,6 +51,41 @@ export function referencePostQuery(
   }, false);
 }
 
+function discardResponse(response: Response) {
+  try { void response.body?.cancel().catch(() => {}); } catch { /* cleanup cannot revive an aborted request */ }
+}
+
+// A fetch adapter can ignore AbortSignal. Stop waiting locally without implying
+// that the upstream request ended, and dispose of any response which arrives later.
+function awaitReferenceResponse(start: () => Promise<Response>, signal: AbortSignal) {
+  return new Promise<Response>((resolve, reject) => {
+    let settled = false;
+    const finish = (action: () => void) => {
+      if (settled) return;
+      settled = true;
+      signal.removeEventListener('abort', abort);
+      action();
+    };
+    const abort = () => finish(() => reject(new Error('FUND_DATA_REFERENCE_ABORTED')));
+    if (signal.aborted) { abort(); return; }
+    signal.addEventListener('abort', abort, { once: true });
+    try {
+      start().then((response) => {
+        if (signal.aborted) {
+          discardResponse(response);
+          abort();
+          return;
+        }
+        finish(() => resolve(response));
+      }, (error: unknown) => {
+        finish(() => reject(error));
+      });
+    } catch (error) {
+      finish(() => reject(error));
+    }
+  });
+}
+
 async function referenceRequest(
   url: URL, options: ReferenceOptions, parse: ParseReference, request: ReadRequest, parseBadRequest: boolean
 ) {
@@ -60,37 +95,37 @@ async function referenceRequest(
   let received = false;
   try {
     signal.throwIfAborted();
-    const response = await (options.fetchImpl ?? fetch)(url.href, {
+    const response = await awaitReferenceResponse(() => (options.fetchImpl ?? fetch)(url.href, {
       ...request,
       headers,
       redirect: 'error',
       cache: 'no-store',
       credentials: 'omit',
       signal
-    });
+    }), signal);
     received = true;
     // Abort can win after dispatch even if the transport returns a late response.
     // Do not read its body or project its HTTP status into a historical observation.
     if (signal.aborted) {
-      void response.body?.cancel().catch(() => {});
+      discardResponse(response);
       signal.throwIfAborted();
     }
     if (response.redirected || response.headers.has('Content-Range')) {
-      void response.body?.cancel().catch(() => {});
+      discardResponse(response);
       return failure('invalid-response');
     }
     if (response.status === 400 && parseBadRequest) {
-      const error = await boundedBody(response);
+      const error = await boundedBody(response, signal);
       signal.throwIfAborted();
       if (object(error) && error.status === 'error' && error.code === 400) return parse(error);
       return failure('unavailable');
     }
     if (response.status !== 200) {
-      void response.body?.cancel().catch(() => {});
+      discardResponse(response);
       if (response.status === 429) return failure('rate-limited');
       return failure([401, 403].includes(response.status) ? 'forbidden' : 'unavailable');
     }
-    const body = await boundedBody(response);
+    const body = await boundedBody(response, signal);
     signal.throwIfAborted();
     if (!object(body)) return failure('invalid-response');
     return parse(body);

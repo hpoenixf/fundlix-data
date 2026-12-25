@@ -18,14 +18,20 @@ export function parseInput(bytes: Uint8Array): unknown {
   return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as unknown;
 }
 
-export async function boundedBody(response: Response) {
+export async function boundedBody(response: Response, signal?: AbortSignal) {
   const reader = response.body?.getReader();
   if (!reader) throw new Error('FUND_DATA_NO_RESPONSE');
   const chunks: Uint8Array[] = [];
   let used = 0;
+  // Cancelling the reader settles a pending read even when the underlying
+  // source never produces another chunk. Its remote cleanup may remain pending.
+  const cancel = () => { void reader.cancel().catch(() => {}); };
+  signal?.addEventListener('abort', cancel, { once: true });
   try {
+    signal?.throwIfAborted();
     while (true) {
       const part = await reader.read();
+      signal?.throwIfAborted();
       if (part.done) break;
       used += part.value.byteLength;
       if (used > 131072) throw new Error('FUND_DATA_RESPONSE_TOO_LARGE');
@@ -39,7 +45,8 @@ export async function boundedBody(response: Response) {
     }
     return parseInput(all);
   } finally {
-    void reader.cancel().catch(() => {});
+    signal?.removeEventListener('abort', cancel);
+    cancel();
     reader.releaseLock();
   }
 }
