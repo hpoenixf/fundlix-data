@@ -1,6 +1,6 @@
 # Fundlix Data
 
-[中文指南](README.zh-CN.md) · [Connect a source](CONNECT.md) · [MCP guide](MCP.md) · [Changes](CHANGELOG.md) · [2.0 roadmap](https://github.com/hpoenixf/fundlix/issues/481) · [Contribute](CONTRIBUTING.md)
+[中文指南](README.zh-CN.md) · [Developer docs](https://fundlix.net/developers/data/) · [Connect a source](CONNECT.md) · [MCP guide](MCP.md) · [Changes](CHANGELOG.md) · [2.0 roadmap](https://github.com/hpoenixf/fundlix/issues/481) · [Contribute](CONTRIBUTING.md)
 
 **Read a financial observation with its source, date and units intact, without confusing a closing price with unit NAV.**
 

@@ -1,6 +1,6 @@
 # Fundlix Data · 独立数据包
 
-[English](README.md) · [接入数据源](CONNECT.zh-CN.md) · [MCP 指南](MCP.md) · [变更记录](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md)
+[English](README.md) · [开发者文档](https://fundlix.net/zh-CN/developers/data/) · [接入数据源](CONNECT.zh-CN.md) · [MCP 指南](MCP.md) · [变更记录](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md)
 
 **查一条金融数据，数值、日期、单位和来源一起拿到，不把收盘价当单位净值。**
 
