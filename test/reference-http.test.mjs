@@ -97,3 +97,98 @@ for (const mode of ['range', 'redirect']) {
     });
   }
 }
+
+// These short real timers test the SDK's *local* wait, not a provider's
+// cancellation behavior. The synthetic adapter/stream ignores AbortSignal.
+async function mustSettle(pending) {
+  let timer;
+  try {
+    return await Promise.race([pending, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Error('reference reader did not stop waiting')), 2000);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+const turn = () => new Promise(resolve => setImmediate(resolve));
+function assertStopped(result, status) {
+  assert.equal(result.status, status);
+  assert.equal(result.value, null);
+  assert.equal(result.retrievedAt, null);
+  assert.doesNotMatch(JSON.stringify(result), /private late reason|private cancellation reason/);
+}
+
+test('user cancellation stops an ignored fetch before upstream settlement; late bodies and errors are discarded', async () => {
+  for (const mode of ['resolve', 'reject']) {
+    const controller = new AbortController();
+    let finish, fail, calls = 0;
+    const pending = readSofr(day, {
+      signal: controller.signal,
+      fetchImpl: () => { calls++; return new Promise((resolve, reject) => { finish = resolve; fail = reject; }); }
+    });
+    controller.abort('private cancellation reason');
+    assertStopped(await mustSettle(pending), 'cancelled');
+    assert.equal(calls, 1);
+    let pulled = false, cancelled = false;
+    if (mode === 'resolve') {
+      finish(new Response(new ReadableStream({
+        pull() { pulled = true; },
+        cancel() { cancelled = true; return Promise.reject(Error('private late reason')); }
+      }, { highWaterMark: 0 })));
+    } else fail(Error('private late reason'));
+    await turn(); // let the actual late completion reach the cleanup callback
+    assert.equal(calls, 1);
+    if (mode === 'resolve') {
+      assert.equal(pulled, false);
+      assert.equal(cancelled, true);
+    }
+  }
+});
+
+test('reference deadline returns timeout even when the transport never settles', async t => {
+  const nativeTimeout = AbortSignal.timeout;
+  t.mock.method(AbortSignal, 'timeout', (ms) => {
+    assert.equal(ms, 20000); // production budget remains unchanged
+    return nativeTimeout(10);
+  });
+  let calls = 0;
+  const pending = readSofr(day, {
+    fetchImpl: () => { calls++; return new Promise(() => {}); }
+  });
+  assertStopped(await mustSettle(pending), 'timeout');
+  assert.equal(calls, 1);
+});
+
+test('reference cancellation and deadline interrupt a stalled response body, including a provider 400', async t => {
+  const nativeTimeout = AbortSignal.timeout;
+  for (const [mode, http] of [['cancelled', 200], ['timeout', 200], ['timeout', 400]]) {
+    const controller = new AbortController();
+    let signalSeen, bodyCancelled = false, read = false, calls = 0;
+    if (mode === 'timeout') t.mock.method(AbortSignal, 'timeout', () => nativeTimeout(20));
+    try {
+      const options = {
+        signal: controller.signal,
+        apiKey: 'synthetic-fixture',
+        fetchImpl: async (_url, init) => {
+          calls++;
+          signalSeen = init.signal;
+          return new Response(new ReadableStream({
+            pull() {
+              read = true;
+              if (mode === 'cancelled') setTimeout(() => controller.abort('private cancellation reason'), 1);
+              // No further chunk, and the source's own cleanup may never settle.
+              return new Promise(() => {});
+            },
+            cancel() { bodyCancelled = true; return new Promise(() => {}); }
+          }, { highWaterMark: 0 }), { status: http });
+        }
+      };
+      const pending = http === 400 ? readUsClose('twelvedata', 'SPY', day, options) : readSofr(day, options);
+      assertStopped(await mustSettle(pending), mode);
+      assert.ok(signalSeen.aborted);
+      assert.equal(read, true);
+      assert.equal(bodyCancelled, true);
+      assert.equal(calls, 1);
+    } finally {
+      t.mock.restoreAll();
+    }
+  }
+});
