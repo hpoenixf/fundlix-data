@@ -167,3 +167,144 @@ for (const mode of ['range', 'redirect', 'cancelled', 'ordinary']) {
     }
   });
 }
+
+async function mustSettle(pending) {
+  let timer;
+  try {
+    return await Promise.race([pending, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Error('HiThink reader did not stop waiting')), 2000);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+const turn = () => new Promise(resolve => setImmediate(resolve));
+function assertStopped(result, status) {
+  assert.equal(result.status, status);
+  assert.equal(result.observations, null);
+  assert.doesNotMatch(JSON.stringify(result), /private late reason|private cancellation reason/);
+}
+
+test('cancelling two ignored HiThink fetches frees only their local slots and discards late settlement', async () => {
+  const controllers = [new AbortController(), new AbortController()];
+  const waits = [];
+  let calls = 0, normalCalls = 0;
+  const pending = controllers.map((controller) =>
+    read({
+      ...options, signal: controller.signal, retryRateLimit: true,
+      fetchImpl: (_url, init) => {
+        calls++;
+        assert.equal(init.signal.aborted, false);
+        return new Promise((resolve, reject) => waits.push({ resolve, reject }));
+      }
+    })
+  );
+  const normal = () => read({
+    ...options, fetchImpl: async () => { normalCalls++; return reply(data); }
+  });
+  let pulled = false, cancelled = false;
+  try {
+    assert.equal(calls, 2);
+    assert.equal((await normal()).status, 'busy');
+    assert.equal(normalCalls, 0);
+    for (const controller of controllers) controller.abort('private cancellation reason');
+    for (const result of await mustSettle(Promise.all(pending))) assertStopped(result, 'cancelled');
+    assert.equal((await normal()).status, 'available');
+    assert.equal(normalCalls, 1);
+    // Even the exact vendor quota-retry response must not trigger a new read
+    // when its originating local request has already finished.
+    waits[0].resolve(new Response(new ReadableStream({
+      pull(stream) {
+        pulled = true;
+        stream.enqueue(new TextEncoder().encode(JSON.stringify({ code: 4001, message: 'rate_limited' })));
+        stream.close();
+      },
+      cancel() { cancelled = true; return Promise.reject(Error('private late reason')); }
+    }, { highWaterMark: 0 }), { status: 429 }));
+    waits[1].reject(Error('private late reason'));
+    await turn();
+    assert.equal(pulled, false);
+    assert.equal(cancelled, true);
+    assert.equal(calls, 2);
+  } finally {
+    for (const controller of controllers) controller.abort();
+    for (const wait of waits) wait.resolve(reply(data));
+    await Promise.allSettled(pending);
+  }
+});
+
+test('HiThink keeps the eight-second deadline when a fetch ignores its signal', async t => {
+  const nativeTimeout = AbortSignal.timeout;
+  t.mock.method(AbortSignal, 'timeout', (ms) => {
+    assert.equal(ms, 8000);
+    return nativeTimeout(10);
+  });
+  let calls = 0, finish, signalSeen;
+  const pending = read({
+    ...options, retryRateLimit: true,
+    fetchImpl: (_url, init) => {
+      calls++;
+      signalSeen = init.signal;
+      return new Promise(resolve => { finish = resolve; });
+    }
+  });
+  try {
+    assertStopped(await mustSettle(pending), 'timeout');
+    assert.equal(signalSeen.aborted, true);
+    assert.equal(calls, 1);
+    t.mock.restoreAll();
+    assert.equal((await read({ ...options, fetchImpl: async () => reply(data) })).status, 'available');
+  } finally {
+    finish?.(reply(data));
+    await pending;
+    t.mock.restoreAll();
+  }
+});
+
+for (const mode of ['cancelled', 'timeout']) {
+  test('HiThink ' + mode + ' interrupts a stalled body without waiting for remote cleanup', async t => {
+    const controller = new AbortController(), nativeTimeout = AbortSignal.timeout;
+    if (mode === 'timeout') t.mock.method(AbortSignal, 'timeout', (ms) => {
+      assert.equal(ms, 8000);
+      return nativeTimeout(20);
+    });
+    let pulled, releasePull, releaseCancel, streamController, signalSeen;
+    let bodyCancelled = false, calls = 0;
+    const bodyStarted = new Promise(resolve => { pulled = resolve; });
+    const pending = read({
+      ...options, retryRateLimit: true, signal: controller.signal,
+      fetchImpl: async (_url, init) => {
+        calls++;
+        signalSeen = init.signal;
+        return new Response(new ReadableStream({
+          pull(stream) {
+            streamController = stream;
+            pulled();
+            return new Promise(resolve => { releasePull = resolve; });
+          },
+          cancel() {
+            bodyCancelled = true;
+            return new Promise(resolve => { releaseCancel = resolve; });
+          }
+        }, { highWaterMark: 0 }));
+      }
+    });
+    try {
+      await mustSettle(bodyStarted);
+      if (mode === 'cancelled') controller.abort('private cancellation reason');
+      assertStopped(await mustSettle(pending), mode);
+      assert.equal(signalSeen.aborted, true);
+      assert.equal(bodyCancelled, true);
+      assert.equal(calls, 1);
+      t.mock.restoreAll();
+      assert.equal((await read({ ...options, fetchImpl: async () => reply(data) })).status, 'available');
+    } finally {
+      controller.abort();
+      if (!bodyCancelled) {
+        try { streamController?.close(); } catch {}
+      }
+      releasePull?.();
+      releaseCancel?.();
+      await pending;
+      t.mock.restoreAll();
+    }
+  });
+}

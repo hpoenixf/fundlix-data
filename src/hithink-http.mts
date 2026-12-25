@@ -1,5 +1,6 @@
 import timers from 'node:timers/promises';
 import { object, boundedBody } from './input.mts';
+import { awaitReferenceResponse, discardResponse } from './http-read.mts';
 
 export type FailureState =
   | 'timeout'
@@ -68,30 +69,30 @@ async function attempt(
     return unavailable('forbidden');
   const deadline = AbortSignal.timeout(8000);
   const guard = signal ? AbortSignal.any([signal, deadline]) : deadline;
-  if (guard.aborted) return unavailable('cancelled');
+  if (guard.aborted) return unavailable(signal?.aborted ? 'cancelled' : 'timeout');
   let response: Response;
   try {
-    response = await fetchImpl(new URL(url), {
+    response = await awaitReferenceResponse(() => fetchImpl(new URL(url), {
       method: 'GET',
       headers: { 'X-api-key': apiKey, Accept: 'application/json' },
       signal: guard,
       redirect: 'error',
       cache: 'no-store',
       credentials: 'omit'
-    });
+    }), guard);
   } catch {
     return unavailable(
       signal?.aborted ? 'cancelled' : deadline.aborted ? 'timeout' : 'unavailable'
     );
   }
   if (guard.aborted || response.redirected || response.headers.has('Content-Range')) {
-    void response.body?.cancel().catch(() => undefined);
+    discardResponse(response);
     if (guard.aborted) return unavailable(signal?.aborted ? 'cancelled' : 'timeout');
     return unavailable('invalid-response');
   }
   let body: unknown;
   try {
-    body = await boundedBody(response);
+    body = await boundedBody(response, guard);
   } catch {
     if (guard.aborted) return unavailable(signal?.aborted ? 'cancelled' : 'timeout');
     return unavailable(
@@ -126,7 +127,9 @@ async function attempt(
   return { status: 'ok', items: body.data.item };
 }
 
-// Bound simultaneous work, including backoff. Never retain keys or responses in a shared queue.
+// Bound simultaneous local waits, including backoff. A local deadline or
+// cancellation does not prove the upstream request ended. Never retain keys or
+// responses in a shared queue.
 let active = 0;
 export async function readItems(
   url: URL,
