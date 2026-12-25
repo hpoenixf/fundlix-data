@@ -114,7 +114,7 @@ npm install --offline --ignore-scripts "$tarball"
 
 ### 免注册、免 Key：一天的官方参考汇率 / A first online read
 
-`fundlix-data boc-usd-cad --on 2025-10-01` 从[加拿大央行 Valet](https://www.bankofcanada.ca/valet-api-how-to/)只读查询这一天的美元兑加元（每 1 美元折合多少加元）。不用注册、提供联系人或 Key。该值是研究用的每日参考率，不是基金净值、实时成交价，也不是 SEC 财务数据。无数据返回 `not-reported` 和 null，断网或限流不拿离线例子顶替。日期是原序列日期，`retrievedAt` 只是取数时间。默认无参命令保持离线，不会联系此服务。
+`fundlix-data boc-usd-cad --on 2025-10-01` 从[加拿大央行 Valet](https://www.bankofcanada.ca/valet-api-how-to/)只读查询这一天的美元兑加元（每 1 美元折合多少加元）。不用注册、提供联系人或 Key。该值是研究用的每日参考率，不是基金净值、实时成交价，也不是 SEC 财务数据。无数据返回 `not-reported` 和 null，断网或限流不拿离线例子顶替。日期是原序列日期，`retrievedAt` 只是取数时间。 加拿大央行与欧元参考汇率各渠道的本地等待上限均为 12 秒，迟到响应丢弃；超时并不证明远端已终止。默认无参命令保持离线，不会联系此服务。
 
 One explicit GET; no credentials, no retry or fallback. Credit the Bank of Canada, note any transformations, and consult its [terms](https://www.bankofcanada.ca/terms/), including the prior notice of free availability when used through a paid product. The package contains no downloaded rate history. To give an agent a first task: run the default offline example; when online data is wanted, run the dated command above and return the requested date, source, status, units and value as reported. Do not replace an unavailable answer with the previous business day.
 

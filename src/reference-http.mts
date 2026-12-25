@@ -1,4 +1,5 @@
 import { boundedBody, object } from './input.mts';
+import { awaitReferenceResponse, discardResponse } from './http-read.mts';
 import { fundDay } from './fund-observation.mts';
 import { FundDataError } from './errors.mts';
 
@@ -49,41 +50,6 @@ export function referencePostQuery(
   return referenceRequest(url, options, parse, {
     method: 'POST', body: JSON.stringify(query), headers: { 'Content-Type': 'application/json' }
   }, false);
-}
-
-function discardResponse(response: Response) {
-  try { void response.body?.cancel().catch(() => {}); } catch { /* cleanup cannot revive an aborted request */ }
-}
-
-// A fetch adapter can ignore AbortSignal. Stop waiting locally without implying
-// that the upstream request ended, and dispose of any response which arrives later.
-function awaitReferenceResponse(start: () => Promise<Response>, signal: AbortSignal) {
-  return new Promise<Response>((resolve, reject) => {
-    let settled = false;
-    const finish = (action: () => void) => {
-      if (settled) return;
-      settled = true;
-      signal.removeEventListener('abort', abort);
-      action();
-    };
-    const abort = () => finish(() => reject(new Error('FUND_DATA_REFERENCE_ABORTED')));
-    if (signal.aborted) { abort(); return; }
-    signal.addEventListener('abort', abort, { once: true });
-    try {
-      start().then((response) => {
-        if (signal.aborted) {
-          discardResponse(response);
-          abort();
-          return;
-        }
-        finish(() => resolve(response));
-      }, (error: unknown) => {
-        finish(() => reject(error));
-      });
-    } catch (error) {
-      finish(() => reject(error));
-    }
-  });
 }
 
 async function referenceRequest(
