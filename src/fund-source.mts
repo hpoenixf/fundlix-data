@@ -2,6 +2,7 @@ import { compareDecimals, validateTolerance } from './decimal.mts';
 import { FundDataError } from './errors.mts';
 import {
   fundQuery,
+  observationMethodUnspecified,
   selectFundObservation,
   type FundQuery,
   type FundObservationResult
@@ -61,7 +62,14 @@ export function compareFundObservations(raw: unknown, first: Rows, second: Rows,
   const b = right.observation;
   const syntheticA = a?.source.identityEvidence === 'synthetic';
   const syntheticB = b?.source.identityEvidence === 'synthetic';
+  // Keep the legacy numeric status and difference. Expose the missing method
+  // independently so even equal labels and numbers cannot be mistaken for proof.
+  const methodWarning = observationMethodUnspecified(query.metric) ? {
+    measurementBasis: 'unverified',
+    measurementBasisReason: 'adjustment-or-income-method-unspecified'
+  } as const : {};
   const result = {
+    ...methodWarning,
     schemaVersion: 'fundlix-fund-comparison@1',
     left,
     right,

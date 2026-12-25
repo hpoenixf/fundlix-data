@@ -86,7 +86,7 @@ npx fundlix-data --input sample.json --source rows.json
 npx fundlix-data --input sample.json --compare rows.json --tolerance 0.0001
 ```
 
-换源后读到 1.2346。对照时保留两边数值，差额为 0.0001。容差默认为零，对照命令仅在 match 时返回退出码 0。缺值或披露过晚时保留缺口，仅按请求代码识别的来源标记为 unverified，不会自动改用其他来源。ESM 调用 `compareFundObservations(query, firstRows, secondRows, tolerance)` 使用同一套规则。合成样例会保留 synthetic 标识。
+换源后读到 1.2346。对照时保留两边数值，差额为 0.0001。容差默认为零，对照命令仅在 match 时返回退出码 0。缺值或披露过晚时保留缺口，仅按请求代码识别的来源标记为 unverified，不会自动改用其他来源。ESM 调用 `compareFundObservations(query, firstRows, secondRows, tolerance)` 使用同一套规则。合成样例会保留 synthetic 标识。 累计净值或复权净值的对照结果会另外标记 `measurementBasis: "unverified"`：调整或含息方法未确认，即使数值 match，也不能证明口径可比。
 
 ## 按日查询历史记录
 

@@ -86,7 +86,7 @@ npx fundlix-data --input sample.json --source rows.json
 npx fundlix-data --input sample.json --compare rows.json --tolerance 0.0001
 ```
 
-The replacement returns 1.2346. The comparison retains both values with a difference of 0.0001. The default tolerance is zero. Only a match exits with code 0 in comparison mode. Missing or late disclosures yield incomplete results. Request-only identities stay unverified. The library never falls back to another provider. Use `compareFundObservations(query, firstRows, secondRows, tolerance)` for the same checks in ESM. Synthetic input remains labeled.
+The replacement returns 1.2346. The comparison retains both values with a difference of 0.0001. The default tolerance is zero. Only a match exits with code 0 in comparison mode. Missing or late disclosures yield incomplete results. Request-only identities stay unverified. The library never falls back to another provider. Use `compareFundObservations(query, firstRows, secondRows, tolerance)` for the same checks in ESM. Synthetic input remains labeled. For cumulative or adjusted NAV, the optional `measurementBasis: "unverified"` warning identifies missing adjustment/income methodology; a numeric match alone is not proof of comparable measurement.
 
 ## A dated history
 

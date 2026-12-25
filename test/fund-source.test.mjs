@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { readFund, compareFundObservations } from '../src/index.mts';
+import { readFund, compareFundObservations, compareFundColumnBasis } from '../src/index.mts';
 
 const file = 'examples/fund-observations.v1.json';
 const { query, observations } = JSON.parse(readFileSync(file));
@@ -230,4 +232,59 @@ test('ETF daily closes compare only matching exchange, date, currency, and unadj
       /INVALID_CONTRACT/
     );
   }
+});
+
+
+test('numeric agreement on cumulative or adjusted NAV does not verify the measurement basis', () => {
+  for (const [metric, basis] of [['cumulative-nav', 'cumulative'], ['adjusted-nav', 'adjusted']]) {
+    const q = { ...query, metric, knownBy: row.disclosedOn };
+    const left = { ...row, metric, basis };
+    const right = { ...other, metric, basis };
+    const explanation = compareFundColumnBasis({ kind: 'observation', row: left },
+      { kind: 'observation', row: right }, q.knownBy);
+    assert.equal(explanation.status, 'unverified');
+    const report = compareFundObservations(q, [left], [right]);
+    assert.equal(report.status, 'match'); // numeric result deliberately unchanged
+    assert.equal(report.difference, '0');
+    assert.equal(report.measurementBasis, 'unverified');
+    assert.equal(report.measurementBasisReason, 'adjustment-or-income-method-unspecified');
+    assert.equal(report.left.observation.value, left.value);
+    assert.equal(report.right.observation.value, right.value);
+    const conflict = compareFundObservations(q, [left], [{ ...right, value: '1.5' }]);
+    assert.equal(conflict.status, 'conflict');
+    assert.equal(conflict.measurementBasis, explanation.status);
+    assert.equal(conflict.measurementBasisReason, report.measurementBasisReason);
+    const missing = compareFundObservations(q, [left], []);
+    assert.equal(missing.status, 'incomplete');
+    assert.equal(missing.difference, null);
+    assert.equal(missing.measurementBasis, 'unverified');
+  }
+  const comparable = compareFundObservations(query, [row], [other]);
+  assert.equal(comparable.status, 'match');
+  assert.equal(Object.hasOwn(comparable, 'measurementBasis'), false);
+});
+
+test('CLI keeps numeric exit codes and carries the same unverified-method warning', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fundlix-basis-'));
+  try {
+    const path = join(dir, 'sample.json');
+    for (const [metric, basis] of [['cumulative-nav', 'cumulative'], ['adjusted-nav', 'adjusted']]) {
+      const q = { ...query, metric, knownBy: row.disclosedOn };
+      const left = { ...row, metric, basis };
+      const right = { ...other, metric, basis };
+      writeFileSync(path, JSON.stringify({ schemaVersion: 'fundlix-fund-observation-fixture@1',
+        query: q, observations: [left] }));
+      for (const [value, code] of [[right.value, 0], ['1.5', 1]]) {
+        const remote = [{ ...right, value }];
+        const out = spawnSync(process.execPath, ['src/cli.mts', '--input', path, '--compare', '-'], {
+          input: JSON.stringify(remote), env: {}, encoding: 'utf8'
+        });
+        assert.equal(out.status, code, out.stderr);
+        const parsed = JSON.parse(out.stdout);
+        assert.deepEqual(parsed, compareFundObservations(q, [left], remote));
+        assert.equal(parsed.measurementBasis, 'unverified');
+        assert.equal(parsed.measurementBasisReason, 'adjustment-or-income-method-unspecified');
+      }
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
