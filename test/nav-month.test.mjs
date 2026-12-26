@@ -194,3 +194,32 @@ test('snapshot checks compare dated unit NAVs for the same fund and valuation da
   await check({ ...sameFund, nav_date: day, chg_pct_date: day - 86400000 }, 'consistent');
   await check({ ...sameFund, nav_date: day, unit_nav: 1.27 }, 'different');
 });
+
+test('single-day NAV distinguishes provider missing from a successful month without that observation', async () => {
+  const providerCases = [[404, {}], [200, { code: 3001 }], [200, { code: 3002 }]];
+  for (const [status, body] of providerCases) {
+    let calls = 0;
+    const fetchImpl = async () => {
+      calls++;
+      return Response.json(body, { status });
+    };
+    const result = await readHiThinkUnitNav({ ...options, on: '2026-12-17', fetchImpl });
+    assert.equal(result.status, 'missing');
+    assert.equal(result.reason, 'provider-state');
+    assert.equal(result.observation, null);
+    assert.equal(calls, 1);
+    assert.deepEqual(await read({ ...options, fetchImpl }), {
+      status: 'missing', thscode: options.thscode, observations: [], latest: null, snapshot: 'unchecked'
+    });
+  }
+  for (const items of [[], [row]]) {
+    const result = await readHiThinkUnitNav({ ...options, on: '2026-12-19', fetchImpl: async () => ok(items) });
+    assert.equal(result.status, 'missing');
+    assert.equal(result.reason, 'no-exact-observation');
+    assert.equal(result.observation, null);
+  }
+  const available = await readHiThinkUnitNav({ ...options, on: '2026-12-17', fetchImpl: async () => ok([row]) });
+  assert.equal(available.status, 'available');
+  assert.equal(available.reason, null);
+  assert.equal(available.observation.value, '1.25');
+});
