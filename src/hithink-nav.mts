@@ -38,12 +38,12 @@ function decimal(value: unknown) {
   return String(value);
 }
 
-export async function readHiThinkNavMonth(options: NavOptions & { checkSnapshot?: boolean }) {
+async function readNavMonth(options: NavOptions & { checkSnapshot?: boolean }) {
   const { fund, thscode, currency } = identify(options);
   const { apiKey, signal, fetchImpl, retryRateLimit, now, checkSnapshot } = options;
   const transport = { apiKey, signal, fetchImpl, retryRateLimit };
   const fail = (status: FailureState) =>
-    ({ status, thscode, observations: [], latest: null, snapshot: 'unchecked' }) as const;
+    ({ status, thscode, observations: [], latest: null, snapshot: 'unchecked', providerMissing: status === 'missing' }) as const;
   const url = new URL(navUrl);
   url.search = new URLSearchParams({ thscode, range: 'month', nav_type: 'unit' }).toString();
   const result = await readItems(url, transport);
@@ -124,8 +124,14 @@ export async function readHiThinkNavMonth(options: NavOptions & { checkSnapshot?
     thscode,
     observations,
     latest,
-    snapshot
+    snapshot,
+    providerMissing: false
   } as const;
+}
+
+export async function readHiThinkNavMonth(options: NavOptions & { checkSnapshot?: boolean }) {
+  const { providerMissing: _, ...publicResult } = await readNavMonth(options);
+  return publicResult;
 }
 
 export async function readHiThinkUnitNav(options: NavOptions & { on: unknown }) {
@@ -133,8 +139,8 @@ export async function readHiThinkUnitNav(options: NavOptions & { on: unknown }) 
   const { on } = options;
   if (!fundDay(on)) throw new FundDataError('FUND_DATA_INVALID_NAV_REQUEST');
   const query = { fund, metric: 'unit-nav' as const, on, knownBy: null };
-  const result = await readHiThinkNavMonth({ ...options, checkSnapshot: false });
-  if (result.status !== 'available' && result.status !== 'missing')
+  const result = await readNavMonth({ ...options, checkSnapshot: false });
+  if (result.providerMissing || (result.status !== 'available' && result.status !== 'missing'))
     return {
       schemaVersion: 'fundlix-fund-observation-result@1',
       query,
