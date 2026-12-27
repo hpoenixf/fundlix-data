@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   readFundSeries,
+  compareFundColumnBasis,
   readFxSeries,
   readCsi300PE,
   readIndexWeights,
@@ -92,6 +93,21 @@ test('an unlisted OTC share has NAV, not the target ETF market price', () => {
   const rows = readFundSeries(query, fundRows, []).series;
   assert.equal(rows.find(s => s.metric === 'unit-nav').days.at(-1).row.value, 102);
   assert.equal(rows.find(s => s.metric === 'cash-distribution').days.at(-1).row.value, 3);
+});
+
+test('a zero raw market price is not an available fund observation', () => {
+  const q = { ...year, profile: listedProfile };
+  const read = (row) => readFundSeries(q, [row], []).series.find(s => s.metric === 'raw-price').days.at(-1);
+  const zero = { ...listedPrice, value: 0 };
+  const invalid = { code: 'FUND_DATA_INVALID_CONTRACT' };
+  assert.throws(() => read(zero), invalid);
+  assert.throws(() => compareFundColumnBasis(
+    { kind: 'fund-record', profile: listedProfile, row: zero },
+    { kind: 'fund-record', profile: listedProfile, row: listedPrice },
+    year.knownBy
+  ), invalid);
+  assert.equal(read({ ...listedPrice, value: null }).status, 'missing');
+  assert.deepEqual(read(listedPrice).row, listedPrice);
 });
 
 test('benchmark points cannot silently change the disclosed index currency', () => {

@@ -115,6 +115,9 @@ export function readFundSeries(
     else check(r.unit === 'per-share' || r.unit === 'per-ten-shares');
     if (r.metric === 'provider-adjusted') check(r.adjustment === null || label(r.adjustment));
     check(r.value === null || r.value >= 0);
+    // A missing or suspended traded price is a null observation, not zero.
+    // Match the positive-close contract without changing NAV or cash values.
+    if (r.metric === 'raw-price') check(r.value === null || r.value > 0);
   }
   const benchmarkAvailable = b?.id && b.basis && b.basis !== 'composite';
   for (const l of levels)
