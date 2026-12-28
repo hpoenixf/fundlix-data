@@ -166,6 +166,18 @@ try {
   assert.equal(fees.corrected.row.revision, 'v2');
   assert.equal(fees.corrected.row.rate.value, '0.4500');
   assert.equal(fees.otherShare.status, 'missing');
+  const holdingsExample = spawnSync(process.execPath, ['--import', guard, join(path, 'examples/research.mjs'), '--holdings-report'], {
+    cwd: root, env: {}, encoding: 'utf8'
+  });
+  assert.equal(holdingsExample.status, 0, holdingsExample.stderr);
+  const holdings = JSON.parse(holdingsExample.stdout);
+  assert.equal(holdings.synthetic, true);
+  assert.equal(holdings.original.row.coverage, 'reported-subset');
+  assert.equal(holdings.original.row.denominator, null);
+  assert.deepEqual(holdings.original.row.holdings.map(r => r.weight), ['4.0000', null]);
+  assert.deepEqual(holdings.corrected.row.holdings.map(r => r.weight), ['5.0000']);
+  assert.equal(holdings.corrected.row.revision, 'v2');
+  assert.equal(holdings.otherShare.status, 'missing');
   const demo = invoke();
   assert.equal(demo.status, 0, demo.stderr);
   assert.equal(JSON.parse(demo.stdout).observation.source.identityEvidence, 'synthetic');
