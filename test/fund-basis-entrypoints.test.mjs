@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { compareFundColumnBasis } from '../src/index.mts';
+import { compareFundColumnBasis, fundObservation, selectFundObservation, selectFundHistory } from '../src/index.mts';
 import { profile, sibling, fundRows, knownBy, levels } from '../examples/research-inputs.mjs';
 
 const sample = JSON.parse(readFileSync(new URL('../examples/fund-observations.v1.json', import.meta.url), 'utf8'));
@@ -96,6 +96,36 @@ test('bounded invalid inputs fail without source echo; explicit local operation 
   const extra = callCli(value, ['--input', '-', '--basis', '--tolerance', '0.01']);
   assert.equal(extra.status, 1);
   assert.match(extra.stderr, /FUND_DATA_USAGE/);
+});
+
+test('long public document locators remain exact across SDK and both local entrypoints', () => {
+  // The existing manager examples in README.zh-CN include 258-character PDF
+  // URLs. Use a fictional path of the same length; no actual disclosure or
+  // network access is part of this test.
+  const prefix = 'https://example.invalid/bulletin/';
+  const reference = length => prefix + 'x'.repeat(length - prefix.length - 4) + '.pdf';
+  const withReference = (row, value) => ({ ...row, source: { ...row.source, reference: value } });
+  const row = withReference(nav, reference(258));
+  const query = { ...sample.query, knownBy: cutoff };
+  assert.deepEqual(fundObservation(row).source, row.source);
+  assert.deepEqual(selectFundObservation(query, [row]).observation.source, row.source);
+  assert.deepEqual(selectFundHistory(query, [row], row.observedOn).latestAvailable.source, row.source);
+  const holding = sample.observations.find(item => item.metric === 'holding-weight');
+  const holdingRow = withReference(holding, reference(258));
+  const holdingQuery = { fund: holding.fund, metric: holding.metric, on: holding.observedOn, knownBy: null };
+  assert.deepEqual(selectFundObservation(holdingQuery, [holdingRow]).observation.source, holdingRow.source);
+  assert.equal(fundObservation(withReference(nav, reference(1024))).source.reference, reference(1024));
+  for (const bad of [reference(1025), ' ' + reference(258), reference(258) + '\u0000', reference(258) + '\r\n']) {
+    assert.throws(() => fundObservation(withReference(nav, bad)), { code: 'FUND_DATA_INVALID_CONTRACT' });
+  }
+  const input = payload(observation(row), observation(row));
+  const expected = compareFundColumnBasis(input.left, input.right, cutoff);
+  assert.equal(expected.status, 'comparable');
+  assert.equal(expected.left.source.reference, row.source.reference);
+  const cli = callCli(input);
+  assert.equal(cli.status, 0, cli.stderr);
+  assert.deepEqual(JSON.parse(cli.stdout), expected);
+  assert.deepEqual(mcp([tool(asMcp(input))]).get(2).structuredContent, expected);
 });
 
 test('discover basis operation in existing local dataset and tool, keeping exactly three tools and old catalog', () => {

@@ -105,7 +105,8 @@ function source(raw: unknown) {
       s.identityEvidence !== 'synthetic') ||
     !text(s.provider, 32) ||
     !/^[a-z0-9-]+$/.test(s.provider) ||
-    !text(s.reference, 250)
+    // Retain original public manager PDF locators, as the holdings report reader does.
+    !text(s.reference, 1024)
   )
     return bad();
   return {
