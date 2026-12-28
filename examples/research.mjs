@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import {
   compareFundColumnBasis,
   compareFundIntervalBasis,
+  selectFundFeeNotice,
   selectFundObservation,
   selectFundProfile,
   readFundSeries,
@@ -36,7 +37,26 @@ import {
   wind,
   publication
 } from './research-inputs.mjs';
-if (process.argv[2] === '--interval') {
+if (process.argv[2] === '--fees') {
+  const rate = value => ({ unit: 'percent-per-year', value });
+  const notice = {
+    ...publication('fee-notice', '2026-01-15'), noticeId: 'synthetic-c-fee-change', fund: sibling.fund, currency: sibling.currency,
+    feeType: 'management', applicability: 'confirmed', effectiveFrom: '2026-02-01',
+    effectiveThrough: null, previousRate: rate('0.5000'), rate: rate('0.4000'),
+    disclosedChange: 'reduced', locator: 'synthetic p. 4, clause 3.1'
+  };
+  const corrected = { ...notice, ...publication('fee-correction', '2026-02-10'),
+    revision: 'v2', rate: rate('0.4500'), locator: 'synthetic p. 1, correction' };
+  const rows = [notice, corrected];
+  const query = { fund: sibling.fund, currency: sibling.currency, feeType: 'management', on: '2026-02-01', knownBy: '2026-02-01' };
+  console.log(JSON.stringify({
+    synthetic: true,
+    beforeEffective: selectFundFeeNotice({ ...query, on: '2026-01-31' }, rows),
+    original: selectFundFeeNotice(query, rows),
+    corrected: selectFundFeeNotice({ ...query, knownBy: '2026-02-10' }, rows),
+    otherShare: selectFundFeeNotice({ ...query, fund: profile.fund }, rows)
+  }, null, 2));
+} else if (process.argv[2] === '--interval') {
   const query = { ...year, from: '2025-01-02', metric: 'unit-nav' };
   const nav = fundRows.filter(r => r.metric === query.metric);
   console.log(JSON.stringify({

@@ -155,6 +155,17 @@ try {
   assert.equal(interval.endpoints.end.column.revision, 'v1');
   assert.equal(interval.missingEnd.status, 'incomplete');
   assert.equal(interval.missingEnd.end.column, null);
+  const feeExample = spawnSync(process.execPath, ['--import', guard, join(path, 'examples/research.mjs'), '--fees'], {
+    cwd: root, env: {}, encoding: 'utf8'
+  });
+  assert.equal(feeExample.status, 0, feeExample.stderr);
+  const fees = JSON.parse(feeExample.stdout);
+  assert.equal(fees.synthetic, true);
+  assert.equal(fees.beforeEffective.status, 'missing');
+  assert.deepEqual(fees.original.row.rate, { unit: 'percent-per-year', value: '0.4000' });
+  assert.equal(fees.corrected.row.revision, 'v2');
+  assert.equal(fees.corrected.row.rate.value, '0.4500');
+  assert.equal(fees.otherShare.status, 'missing');
   const demo = invoke();
   assert.equal(demo.status, 0, demo.stderr);
   assert.equal(JSON.parse(demo.stdout).observation.source.identityEvidence, 'synthetic');
