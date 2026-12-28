@@ -3,6 +3,7 @@ import {
   compareFundColumnBasis,
   compareFundIntervalBasis,
   selectFundFeeNotice,
+  selectFundHoldingsReport,
   selectFundObservation,
   selectFundProfile,
   readFundSeries,
@@ -37,7 +38,27 @@ import {
   wind,
   publication
 } from './research-inputs.mjs';
-if (process.argv[2] === '--fees') {
+if (process.argv[2] === '--holdings-report') {
+  const report = {
+    ...publication('holdings-report', '2026-01-15'), reportId: 'synthetic-stock-table',
+    fund: profile.fund, currency: profile.currency, scopeEvidence: 'confirmed', reportPeriodEnd: '2025-12-31',
+    assetScope: 'stock', coverage: 'reported-subset', denominator: null, unit: 'percent',
+    locator: 'synthetic p. 5, section 5.3', holdings: [
+      { asset: 'stock', market: 'NYSE', security: 'EXAMPLE.NYSE', name: 'Synthetic equity', weight: '4.0000', locator: 'synthetic row 1' },
+      { asset: 'stock', market: 'NASDAQ', security: 'EXAMPLE.NASDAQ', name: null, weight: null, locator: 'synthetic row 2' }
+    ]
+  };
+  const corrected = { ...report, ...publication('holdings-correction', '2026-02-10'), revision: 'v2',
+    locator: 'synthetic p. 1, correction', holdings: [{ ...report.holdings[0], weight: '5.0000' }] };
+  const rows = [report, corrected];
+  const query = { fund: profile.fund, currency: profile.currency, reportPeriodEnd: '2025-12-31', knownBy: '2026-02-01', assetScope: 'stock' };
+  console.log(JSON.stringify({
+    synthetic: true,
+    original: selectFundHoldingsReport(query, rows),
+    corrected: selectFundHoldingsReport({ ...query, knownBy: '2026-02-10' }, rows),
+    otherShare: selectFundHoldingsReport({ ...query, fund: sibling.fund }, rows)
+  }, null, 2));
+} else if (process.argv[2] === '--fees') {
   const rate = value => ({ unit: 'percent-per-year', value });
   const notice = {
     ...publication('fee-notice', '2026-01-15'), noticeId: 'synthetic-c-fee-change', fund: sibling.fund, currency: sibling.currency,
