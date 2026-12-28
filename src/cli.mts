@@ -14,6 +14,7 @@ import { readHiThinkUnitNav, readHiThinkNavMonth } from './hithink-nav.mts';
 import { createSecEdgarReader, SecEdgarError } from './sec-edgar-annual-revenue.mts';
 import { mcpCliHelp, startMcpServer } from './mcp-server.mts';
 import { findRoute } from './source-guide.mts';
+import { compareLocalFundColumnBasis } from './fund-basis-input.mts';
 
 function localJson(file: string | URL) {
   const fd = file === '-' ? 0 : openSync(file, 'r');
@@ -51,7 +52,7 @@ try {
     }
   } else if (args.length === 1 && args[0] === '--help')
     console.log(
-      'Usage: fundlix-data [--input FILE|-] (local)\n       fundlix-data --example (print editable JSON)\n       fundlix-data --mcp-server --help (offline MCP; explicit public-source flags)\n       fundlix-data fred-dgs10 --live DATE [--vintage DATE]\n       fundlix-data cpi-u --month YYYY-MM\n       fundlix-data sofr --on DATE [--as-of INSTANT [--history FILE|-]]\n       fundlix-data us-close --live alphavantage|twelvedata|alpaca SYMBOL DATE\n       fundlix-data compare-us-closes --live SYMBOL DATE [--tolerance DECIMAL]\n       fundlix-data hithink-holdings --live VERIFIED_THSCODE [stock|bond REPORT_TYPE END_DATE] [--known-by DATE]\n       fundlix-data --input FILE [--source ROWS.json|-] [--from YYYY-MM-DD]\n       fundlix-data --input FILE --compare ROWS.json|- [--tolerance DECIMAL]\n       fundlix-data hithink-month --live VERIFIED_THSCODE SHARE_CLASS CURRENCY [--check-snapshot]\n       fundlix-data hithink-nav --live VERIFIED_THSCODE SHARE_CLASS DATE CURRENCY (requires authorized Key)\n       fundlix-data sec-edgar --issuer AAPL --period-end YYYY-MM-DD (SEC contact, no Key)\n       fundlix-data boc-usd-cad --on YYYY-MM-DD (public, no Key)\n       fundlix-data check-eur-usd --on YYYY-MM-DD (ECB and Bundesbank)'
+      'Usage: fundlix-data [--input FILE|-] (local)\n       fundlix-data --example (print editable JSON)\n       fundlix-data --mcp-server --help (offline MCP; explicit public-source flags)\n       fundlix-data fred-dgs10 --live DATE [--vintage DATE]\n       fundlix-data cpi-u --month YYYY-MM\n       fundlix-data sofr --on DATE [--as-of INSTANT [--history FILE|-]]\n       fundlix-data us-close --live alphavantage|twelvedata|alpaca SYMBOL DATE\n       fundlix-data compare-us-closes --live SYMBOL DATE [--tolerance DECIMAL]\n       fundlix-data hithink-holdings --live VERIFIED_THSCODE [stock|bond REPORT_TYPE END_DATE] [--known-by DATE]\n       fundlix-data --input FILE [--source ROWS.json|-] [--from YYYY-MM-DD]\n       fundlix-data --input FILE --compare ROWS.json|- [--tolerance DECIMAL]\n       fundlix-data --input FILE|- --basis (two local columns and cutoff)\n       fundlix-data hithink-month --live VERIFIED_THSCODE SHARE_CLASS CURRENCY [--check-snapshot]\n       fundlix-data hithink-nav --live VERIFIED_THSCODE SHARE_CLASS DATE CURRENCY (requires authorized Key)\n       fundlix-data sec-edgar --issuer AAPL --period-end YYYY-MM-DD (SEC contact, no Key)\n       fundlix-data boc-usd-cad --on YYYY-MM-DD (public, no Key)\n       fundlix-data check-eur-usd --on YYYY-MM-DD (ECB and Bundesbank)'
     );
   else if (args.length === 1 && args[0] === '--example') {
     console.log(JSON.stringify(localJson(sample), null, 2));
@@ -197,6 +198,12 @@ try {
       : result;
     console.log(JSON.stringify(report, null, 2));
     if (result.status !== 'available') process.exitCode = 1;
+  } else if (args.length === 3 && args[0] === '--input' && args[2] === '--basis') {
+    const input = exact(localJson(args[1]), ['schemaVersion', 'left', 'right', 'knownBy']);
+    if (input.schemaVersion !== 'fundlix-fund-column-basis-input@1') throw Error('FUND_DATA_INVALID_CONTRACT');
+    const report = compareLocalFundColumnBasis({ left: input.left, right: input.right, knownBy: input.knownBy });
+    console.log(JSON.stringify(report, null, 2));
+    if (report.status !== 'comparable') process.exitCode = 1;
   } else {
     const history = (args.length === 4 || args.length === 6) && args.at(-2) === '--from';
     const localArgs = history ? args.slice(0, -2) : args;

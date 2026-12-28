@@ -38,7 +38,16 @@ import {
   wind,
   publication
 } from './research-inputs.mjs';
-if (process.argv[2] === '--holdings-report') {
+if (process.argv[2] === '--basis-input') {
+  const sample = JSON.parse(readFileSync(new URL('./fund-observations.v1.json', import.meta.url)));
+  const row = sample.observations[0];
+  console.log(JSON.stringify({
+    schemaVersion: 'fundlix-fund-column-basis-input@1',
+    knownBy: '2028-03-01',
+    left: { kind: 'observation', row },
+    right: { kind: 'observation', row: { ...row, value: '1.2346', source: { ...row.source, reference: 'synthetic:other-nav' } } }
+  }, null, 2));
+} else if (process.argv[2] === '--holdings-report') {
   const report = {
     ...publication('holdings-report', '2026-01-15'), reportId: 'synthetic-stock-table',
     fund: profile.fund, currency: profile.currency, scopeEvidence: 'confirmed', reportPeriodEnd: '2025-12-31',
