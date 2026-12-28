@@ -85,3 +85,4 @@ export {
   indexBreadthOwnerContracts, inspectIndexBreadth, type IndexBreadthId, type WindIndexBreadthEvidence
 } from './wind-index-snapshot.mts';
 export { compareFundColumnBasis, compareFundIntervalBasis, type FundColumn, type FundIntervalMetric, type FundIntervalQuery } from './fund-column-basis.mts';
+export { selectFundFeeNotice, type FundFeeNotice, type FundFeeNoticeQuery, type FundFeeType, type FundFeeRate } from './fund-fee-notice.mts';
