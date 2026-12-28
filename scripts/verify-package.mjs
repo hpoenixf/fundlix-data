@@ -178,6 +178,19 @@ try {
   assert.deepEqual(holdings.corrected.row.holdings.map(r => r.weight), ['5.0000']);
   assert.equal(holdings.corrected.row.revision, 'v2');
   assert.equal(holdings.otherShare.status, 'missing');
+  const basisInput = spawnSync(process.execPath, ['--import', guard, join(path, 'examples/research.mjs'), '--basis-input'], {
+    cwd: root, env: {}, encoding: 'utf8'
+  });
+  assert.equal(basisInput.status, 0, basisInput.stderr);
+  const basis = spawnSync(process.execPath, ['--import', guard, join(path, 'dist/cli.mjs'), '--input', '-', '--basis'], {
+    cwd: root, env: {}, encoding: 'utf8', input: basisInput.stdout
+  });
+  assert.equal(basis.status, 0, basis.stderr);
+  const basisResult = JSON.parse(basis.stdout);
+  assert.equal(basisResult.status, 'comparable');
+  assert.equal(basisResult.left.value, '1.2345');
+  assert.equal(basisResult.right.value, '1.2346');
+  const { schemaVersion: _, ...basisQuery } = JSON.parse(basisInput.stdout);
   const demo = invoke();
   assert.equal(demo.status, 0, demo.stderr);
   assert.equal(JSON.parse(demo.stdout).observation.source.identityEvidence, 'synthetic');
@@ -192,7 +205,10 @@ try {
         { jsonrpc: '2.0', id: 1, method: 'initialize', params: {
           protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'cross-cwd', version: '1' }
         } },
-        { jsonrpc: '2.0', id: 2, method: 'tools/list' }
+        { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+        { jsonrpc: '2.0', id: 3, method: 'tools/call', params: {
+          name: 'query_data', arguments: { dataset: 'fund-observations.local', query: { operation: 'compare-basis', ...basisQuery } }
+        } }
       ].map((message) => JSON.stringify(message)).join('\n') + '\n'
     });
     assert.equal(crossCwd.status, 0, crossCwd.error?.message ?? crossCwd.stderr);
@@ -202,6 +218,7 @@ try {
     }));
     assert.equal(replies.get(1)?.serverInfo.version, pkg.version);
     assert.deepEqual(replies.get(2)?.tools.map(tool => tool.name).sort(), ['describe_data', 'list_data', 'query_data']);
+    assert.deepEqual(replies.get(3)?.structuredContent, basisResult);
   } finally {
     rmSync(hostCwd, { recursive: true, force: true });
   }

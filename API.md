@@ -51,11 +51,30 @@ The result's `schemaVersion` is `fundlix-fund-column-basis@1`. Each column ident
 - `incomplete` preserves a specific unavailable/after-cutoff reason. Use the normal readers to find missing rows; this helper takes actual supplied records, not invented placeholders.
 - `unverified` includes generic cumulative or adjusted NAV whose methodology is not specified by the observation contract, absent adjustment/income metadata, or request-only identity evidence. The holding-weight, split and adjustment-factor measures are outside this direct column check.
 
-From 1.7.0, the existing MCP `list_data` and `describe_data` responses use the same definitions for fund-observation metrics as `metricDefinitions` and record its `metricDefinitionVersion`. A bundled metric marked `example-row` has a row somewhere in the synthetic fixture, not necessarily for the requested share or day. A metric marked `no-example-row` is supported by the observation contract but absent from the fixture. Local dataset definitions say `caller-supplied`; no row is inferred. This is discovery metadata only: the three existing tools, query enums, exact-day and disclosure rules are unchanged.
+Published 1.7.0 added the same definitions for fund-observation metrics to the existing MCP `list_data` and `describe_data` responses as `metricDefinitions`, with `metricDefinitionVersion`. A bundled metric marked `example-row` has a row somewhere in the synthetic fixture, not necessarily for the requested share or day. A metric marked `no-example-row` is supported by the observation contract but absent from the fixture. Local dataset definitions say `caller-supplied`; no row is inferred. In 1.7.0 this was discovery metadata only; see the explicit local operation below for the executable basis check.
 
 When comparing a cash distribution with a same-share series, `cashTreatment: 'do-not-add-income-already-included'` warns against counting income twice; it is not proof that a particular dividend was already incorporated. An unknown flag remains `income-treatment-unknown`, not false. No return, fee, FX, gap fill, independent-source certification or trading calculation is performed here.
 
 Run `node examples/research.mjs --columns` from the built checkout (or run the installed package's `examples/research.mjs --columns`). Its synthetic records show a same-basis pair, A/C mismatch, NAV versus price, missing cumulative/adjusted NAV, unknown adjustment, late correction, cash versus an explicitly income-included series, and a benchmark. **中文：** 同份额同口径才可直接比较；累计净值不等于分红再投资收益，场内价格不等于净值。缺少复权方法、含息方式或截止日前披露的，不猜。若序列已含收入，不能再把现金分红直接加一次。原始值、日期、来源和修订均保留，不计算收益。
+
+### Use the same basis check through the local CLI or MCP
+
+The SDK still exposes `compareFundColumnBasis(left, right, knownBy)`. For the new local CLI mode, supply a JSON object `{ "schemaVersion": "fundlix-fund-column-basis-input@1", "left": FundColumn, "right": FundColumn, "knownBy": "YYYY-MM-DD" }`, using the exact two original column objects described above. The existing input-file/stdin size limit of 128 KiB applies; no source paths are fetched from the column objects, no tolerance or history option applies, and no calculation or network read occurs.
+
+```sh
+# In a built source checkout:
+node examples/research.mjs --basis-input > basis.json
+node dist/cli.mjs --input basis.json --basis
+
+# In a project with the local npm package installed:
+node node_modules/@fundlix/data/examples/research.mjs --basis-input > basis.json
+./node_modules/.bin/fundlix-data --input basis.json --basis
+# Or: ./node_modules/.bin/fundlix-data --input - --basis < basis.json
+```
+
+`--basis` prints the same basis result as the SDK (`comparable`, `incomparable`, `incomplete` or `unverified`, with reasons and original sources). Only `comparable` exits 0; other valid statuses print their result and exit 1. Malformed input exits 1 with a bounded error code on stderr, not a partial result. The default local read, history and `--compare` numeric tolerance/exit semantics are unchanged. The basis check does not mean values match or independently verify either source.
+
+The same two original columns and cutoff can be supplied to the existing MCP `query_data` local dataset using `operation: "compare-basis"` ([MCP guide](MCP.md#compare-the-basis-of-two-local-fund-columns)). Both local adapters preserve synthetic and request-only observation classifications. A caller-provided `verified-response` observation is demoted to `request-only` in both adapters, just as in existing MCP local observation queries: whatever the SDK might do with already authenticated rows inside a trusted application, a JSON file or tool argument is not authentication. Original provider/reference fields remain intact. For admitted synthetic or request-only source classifications the outputs match a direct SDK call; if a verified-response label was supplied, compare the SDK result using the same downgraded label. Fund-record/benchmark measurement descriptions likewise do not certify the source. Use only authorized source references, not credentials or private input.
 
 ## Check two exact fund interval endpoints
 

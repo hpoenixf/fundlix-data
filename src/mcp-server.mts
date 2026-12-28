@@ -9,6 +9,7 @@ import { readSofr } from './us-rates.mts';
 import { readCpiU } from './us-cpi.mts';
 import { fundDay } from './fund-observation.mts';
 import { fundColumnBasisVersion, fundMetricDefinition } from './fund-column-basis.mts';
+import { compareLocalFundColumnBasis } from './fund-basis-input.mts';
 
 export const mcpCliHelp =
   'Usage: fundlix-data-mcp [--public-sofr] [--public-cpi-u]\n' +
@@ -133,7 +134,13 @@ const fundDescriptor = [
     queryFields: ['fund', 'metric', 'on', 'knownBy'],
     supportsHistory: true,
     historyMetrics: fundHistoryMetrics,
-    localRowsArgument: true
+    localRowsArgument: true,
+    basisComparison: {
+      operation: 'compare-basis',
+      queryFields: ['operation', 'left', 'right', 'knownBy'],
+      resultSchemaVersion: fundColumnBasisVersion,
+      description: 'Compare two explicitly supplied original fund columns at a shared cutoff. No numeric return, provider read, or source verification.'
+    }
   }
 ];
 const sofrDescriptor = {
@@ -213,6 +220,18 @@ const cpiDescriptor = {
   }]
 };
 
+const basisColumnSchema = {
+  type: 'object',
+  oneOf: ['observation', 'fund-record', 'benchmark'].map(kind => ({
+    properties: {
+      kind: { const: kind },
+      row: { type: 'object', description: 'The original typed observation, fund record or benchmark level.' },
+      ...(kind === 'observation' ? {} : { profile: { type: 'object', description: 'The applicable FundProfile.' } })
+    },
+    required: kind === 'observation' ? ['kind', 'row'] : ['kind', 'profile', 'row'],
+    additionalProperties: false
+  }))
+};
 const toolDefinitions = [
   {
     name: 'list_data',
@@ -241,7 +260,7 @@ const toolDefinitions = [
   {
     name: 'query_data',
     description:
-      'Choose a dataset. Fund datasets require a fund identity and date; local rows must be supplied by the caller. Use a date range only on metrics that support history.',
+      'Choose a dataset. Fund datasets require a fund identity and date; local rows must be supplied by the caller. Use a date range only on metrics that support history. For local fund-observations.local, operation compare-basis accepts two original columns and a shared cutoff without a numeric comparison.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -280,6 +299,16 @@ const toolDefinitions = [
                 history: { type: 'object' }
               },
               required: ['metric', 'on'],
+              additionalProperties: false
+            },
+            {
+              properties: {
+                operation: { const: 'compare-basis' },
+                left: basisColumnSchema,
+                right: basisColumnSchema,
+                knownBy: { type: 'string', format: 'date' }
+              },
+              required: ['operation', 'left', 'right', 'knownBy'],
               additionalProperties: false
             },
             {
@@ -392,6 +421,13 @@ async function queryTool(raw: unknown, context: ServerContext, beginPublicRead: 
   );
   const selected = descriptor(args.dataset, context);
   const query = args.query;
+  if (object(query) && query.operation === 'compare-basis') {
+    if (selected.id !== dataIds[1] || args.from !== undefined || args.cursor !== undefined ||
+        args.limit !== undefined || args.observations !== undefined)
+      return fail('UNSUPPORTED_QUERY_OPTIONS');
+    const request = inputFields(query, ['operation', 'left', 'right', 'knownBy'], ['operation', 'left', 'right', 'knownBy']);
+    return compareLocalFundColumnBasis({ left: request.left, right: request.right, knownBy: request.knownBy });
+  }
   if (selected.id === sofrId) {
     if (
       args.from !== undefined ||

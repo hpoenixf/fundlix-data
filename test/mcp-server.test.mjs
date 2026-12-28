@@ -801,7 +801,7 @@ test('public CPI-U is independently opt-in and dispatches only an explicit month
         assert.equal(Object.hasOwn(sofr.series[0].exampleQuery, 'asOf'), !flags.includes('--public-sofr'));
         const tool = (await server.request(3, 'tools/list')).result.tools.find((x) => x.name === 'query_data');
         assert.equal(tool.annotations.openWorldHint, flags.length > 0);
-        assert.equal(tool.inputSchema.properties.query.oneOf.length, 2 + Number(flags.includes('--public-cpi-u')));
+        assert.equal(tool.inputSchema.properties.query.oneOf.length, 3 + Number(flags.includes('--public-cpi-u')));
         assert.match(tool.description, /[Ff]und datasets.*fund identity/);
         assert.match(tool.description, /SOFR.*effective date/);
         assert.equal(/CPI-U.*month/.test(tool.description), flags.includes('--public-cpi-u'));
