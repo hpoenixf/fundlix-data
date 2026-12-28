@@ -57,6 +57,14 @@ When comparing a cash distribution with a same-share series, `cashTreatment: 'do
 
 Run `node examples/research.mjs --columns` from the built checkout (or run the installed package's `examples/research.mjs --columns`). Its synthetic records show a same-basis pair, A/C mismatch, NAV versus price, missing cumulative/adjusted NAV, unknown adjustment, late correction, cash versus an explicitly income-included series, and a benchmark. **中文：** 同份额同口径才可直接比较；累计净值不等于分红再投资收益，场内价格不等于净值。缺少复权方法、含息方式或截止日前披露的，不猜。若序列已含收入，不能再把现金分红直接加一次。原始值、日期、来源和修订均保留，不计算收益。
 
+## Check two exact fund interval endpoints
+
+`compareFundIntervalBasis({ profile, metric, from, through, knownBy }, rows)` selects two explicitly requested dates with the same cutoff using `readFundSeries`. Supply the already selected `FundProfile` for one fund/share class and rows of one explicit metric (`unit-nav`, `raw-price`, or `provider-adjusted`). `from` must precede `through`; the existing 366-day inclusive limit and cutoff/profile validation apply. Cash, ratios, different fund identities or mixed metrics are invalid input, not substitutes for either endpoint. No prior/next-day fill or provider request is performed.
+
+The `fundlix-fund-interval-basis@1` result gives each endpoint's requested `on`, selection `status` and `column` (the same original measurement description as the same-day comparison, or null). If both values are eligible, `comparable` checks currency, scale, adjustment and income basis across the two dates, not equal dates or numbers. `incomparable` reports mismatched measurement fields; `unverified` means necessary method/income details are unknown. A missing, ambiguous, null-valued, or only later-disclosed endpoint is `incomplete`; when the cutoff excludes every version the endpoint is simply missing, with no later value or locator exposed. Available and published-null columns preserve their source, revision, observation and disclosure dates. Later corrections within the cutoff remain governed by the original versioned reader. The result does **not** establish uninterrupted coverage, comparable methodology beyond the disclosed fields, independent sources, or compute returns, fees, currency conversions, split/dividend adjustments or portfolio performance. Those decisions remain with the caller.
+
+Run `node examples/research.mjs --interval` from the built checkout or the installed package's example directory. The synthetic first and last unit NAVs retain the original eligible revisions, while an exact missing final date remains incomplete. **中文：** 只核起止两端同份额、同指标的原始净值或价格及口径，不顺延缺日，不采用截止日后的修订，不把口径可比当作收益已算出。
+
 ## Error handling
 
 Use `error instanceof FundDataError` and its typed `code`. The message keeps the same code for existing 0.2 consumers. The CLI writes a code to stderr on invalid input and exits 1. A valid local read, including one with missing days, exits 0. Comparison mode exits 0 only for a match.

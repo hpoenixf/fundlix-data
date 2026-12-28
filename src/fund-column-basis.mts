@@ -190,20 +190,14 @@ function unknownBasis(column: ColumnDescription) {
   );
 }
 
-/**
- * Explain whether two supplied dated columns have a directly comparable measurement basis.
- * No difference, return, conversion, independent-source claim, or later-version backfill.
- */
-export function compareFundColumnBasis(left: FundColumn, right: FundColumn, knownBy: string) {
-  const a = describe(left, knownBy),
-    b = describe(right, knownBy);
+function measurementMismatches(a: ColumnDescription, b: ColumnDescription, sameDay: boolean) {
   const mismatches: string[] = [];
   if (a.fund && b.fund && !sameFund(a.fund, b.fund)) mismatches.push('different-fund-share');
   if (a.metric !== b.metric) mismatches.push('different-metric');
   if (a.contract !== b.contract) mismatches.push('different-contract');
   if (a.benchmarkId !== b.benchmarkId) mismatches.push('different-benchmark');
-  if (a.observedOn !== b.observedOn) mismatches.push('different-observation-day');
-  if (a.effectiveOn !== b.effectiveOn && a.effectiveOn !== null && b.effectiveOn !== null)
+  if (sameDay && a.observedOn !== b.observedOn) mismatches.push('different-observation-day');
+  if (sameDay && a.effectiveOn !== b.effectiveOn && a.effectiveOn !== null && b.effectiveOn !== null)
     mismatches.push('different-effective-day');
   if (
     typeof a.source !== 'string' &&
@@ -222,6 +216,17 @@ export function compareFundColumnBasis(left: FundColumn, right: FundColumn, know
   )
     mismatches.push('different-income-treatment');
 
+  return mismatches;
+}
+
+/**
+ * Explain whether two supplied dated columns have a directly comparable measurement basis.
+ * No difference, return, conversion, independent-source claim, or later-version backfill.
+ */
+export function compareFundColumnBasis(left: FundColumn, right: FundColumn, knownBy: string) {
+  const a = describe(left, knownBy),
+    b = describe(right, knownBy);
+  const mismatches = measurementMismatches(a, b, true);
   const gaps: string[] = [];
   for (const [side, column] of [
     ['left', a],
@@ -269,5 +274,61 @@ export function compareFundColumnBasis(left: FundColumn, right: FundColumn, know
     cashTreatment,
     left: a,
     right: b
+  } as const;
+}
+
+/** Only level measurements of the selected fund share, not cash events or ratios. */
+export type FundIntervalMetric = 'unit-nav' | 'raw-price' | 'provider-adjusted';
+export type FundIntervalQuery = {
+  profile: FundProfile;
+  metric: FundIntervalMetric;
+  from: string;
+  through: string;
+  knownBy: string;
+};
+
+/**
+ * Select two exact cutoff-eligible endpoints through the existing versioned reader.
+ * This establishes only the measurement basis of the two columns, never the
+ * completeness of the intervening period, a total-return calculation or independent evidence.
+ */
+export function compareFundIntervalBasis(query: FundIntervalQuery, rows: readonly FundRecord[]) {
+  check(query && fundDay(query.from) && fundDay(query.through) && query.from < query.through &&
+    (query.metric === 'unit-nav' || query.metric === 'raw-price' || query.metric === 'provider-adjusted') &&
+    Array.isArray(rows));
+  for (const row of rows) check(row?.metric === query.metric);
+  // One explicitly chosen share/profile and metric per input, no fallback to another series.
+  const selected = readFundSeries(query, rows, []);
+  const series = selected.series.find(s => s.metric === query.metric);
+  check(series);
+  const days = series.days;
+  function endpoint(day: (typeof days)[number]) {
+    const column = day.row
+      ? describe({ kind: 'fund-record', profile: selected.profile, row: day.row }, query.knownBy)
+      : null;
+    return { on: day.day, status: day.status, column };
+  }
+  const start = endpoint(days[0]);
+  const end = endpoint(days[days.length - 1]);
+  const a = start.column, b = end.column;
+  const mismatches = a && b ? measurementMismatches(a, b, false) : [];
+  const gaps: string[] = [];
+  const incomplete = a?.value == null || b?.value == null;
+  for (const [side, point] of [['start', start], ['end', end]] as const) {
+    const column = point.column;
+    if (column?.value == null) gaps.push(side + ':' + (column?.reason ?? point.status));
+    else if (unknownBasis(column)) gaps.push(side + ':basis-unverified');
+  }
+  return {
+    schemaVersion: 'fundlix-fund-interval-basis@1' as const,
+    fund: selected.profile.fund,
+    metric: query.metric,
+    from: query.from,
+    through: query.through,
+    knownBy: query.knownBy,
+    status: incomplete ? 'incomplete' : mismatches.length ? 'incomparable' : gaps.length ? 'unverified' : 'comparable',
+    reasons: [...mismatches, ...gaps],
+    start,
+    end
   } as const;
 }

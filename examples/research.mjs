@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import {
   compareFundColumnBasis,
+  compareFundIntervalBasis,
   selectFundObservation,
   selectFundProfile,
   readFundSeries,
@@ -35,7 +36,15 @@ import {
   wind,
   publication
 } from './research-inputs.mjs';
-if (process.argv[2] === '--columns') {
+if (process.argv[2] === '--interval') {
+  const query = { ...year, from: '2025-01-02', metric: 'unit-nav' };
+  const nav = fundRows.filter(r => r.metric === query.metric);
+  console.log(JSON.stringify({
+    synthetic: true,
+    endpoints: compareFundIntervalBasis(query, nav),
+    missingEnd: compareFundIntervalBasis(query, nav.filter(r => r.observedOn !== query.through))
+  }, null, 2));
+} else if (process.argv[2] === '--columns') {
   const sample = JSON.parse(readFileSync(new URL('./fund-observations.v1.json', import.meta.url)));
   const nav = sample.observations[0];
   const close = sample.observations[1];
