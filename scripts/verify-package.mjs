@@ -144,6 +144,17 @@ try {
   assert.equal(columns.laterRevision.right.revision, 'v2');
   assert.equal(columns.cashAndIncomeIncluded.cashTreatment, 'do-not-add-income-already-included');
   assert.equal(columns.benchmark.right.unit, 'points');
+  const intervalExample = spawnSync(process.execPath, ['--import', guard, join(path, 'examples/research.mjs'), '--interval'], {
+    cwd: root, env: {}, encoding: 'utf8'
+  });
+  assert.equal(intervalExample.status, 0, intervalExample.stderr);
+  const interval = JSON.parse(intervalExample.stdout);
+  assert.equal(interval.synthetic, true);
+  assert.equal(interval.endpoints.status, 'comparable');
+  assert.equal(interval.endpoints.start.column.value, 100);
+  assert.equal(interval.endpoints.end.column.revision, 'v1');
+  assert.equal(interval.missingEnd.status, 'incomplete');
+  assert.equal(interval.missingEnd.end.column, null);
   const demo = invoke();
   assert.equal(demo.status, 0, demo.stderr);
   assert.equal(JSON.parse(demo.stdout).observation.source.identityEvidence, 'synthetic');

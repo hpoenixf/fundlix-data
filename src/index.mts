@@ -84,4 +84,4 @@ export {
   majorIndexOwnerContracts, inspectMajorIndexSnapshot, type MajorIndexId, type WindMajorIndexEvidence,
   indexBreadthOwnerContracts, inspectIndexBreadth, type IndexBreadthId, type WindIndexBreadthEvidence
 } from './wind-index-snapshot.mts';
-export { compareFundColumnBasis, type FundColumn } from './fund-column-basis.mts';
+export { compareFundColumnBasis, compareFundIntervalBasis, type FundColumn, type FundIntervalMetric, type FundIntervalQuery } from './fund-column-basis.mts';
