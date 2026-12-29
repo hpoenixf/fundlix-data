@@ -9,7 +9,7 @@ import { readSofr } from './us-rates.mts';
 import { readCpiU } from './us-cpi.mts';
 import { fundDay } from './fund-observation.mts';
 import { fundColumnBasisVersion, fundMetricDefinition } from './fund-column-basis.mts';
-import { compareLocalFundColumnBasis } from './fund-basis-input.mts';
+import { callerFundObservation, compareLocalFundColumnBasis } from './fund-basis-input.mts';
 
 export const mcpCliHelp =
   'Usage: fundlix-data-mcp [--public-sofr] [--public-cpi-u]\n' +
@@ -396,23 +396,6 @@ function descriptor(id: unknown, context: ServerContext) {
   return found;
 }
 
-function callerRows(rows: unknown[]) {
-  return rows.map((raw) => {
-    if (!object(raw) || !object(raw.source)) return raw;
-    const evidence = raw.source.identityEvidence;
-    return {
-      ...raw,
-      source: {
-        ...raw.source,
-        identityEvidence:
-          evidence === 'verified-response' || evidence === 'request-only'
-            ? 'request-only'
-            : evidence
-      }
-    };
-  });
-}
-
 async function queryTool(raw: unknown, context: ServerContext, beginPublicRead: () => AbortSignal) {
   const args = inputFields(
     raw,
@@ -499,7 +482,7 @@ async function queryTool(raw: unknown, context: ServerContext, beginPublicRead: 
   }
   const suppliedRows = selected.id === dataIds[0] ? sample.observations : args.observations;
   if (!Array.isArray(suppliedRows)) return fail('LOCAL_OBSERVATIONS_REQUIRED');
-  const rows = selected.id === dataIds[0] ? suppliedRows : callerRows(suppliedRows);
+  const rows = selected.id === dataIds[0] ? suppliedRows : suppliedRows.map(callerFundObservation);
   if (selected.id === dataIds[0] && args.observations !== undefined)
     return fail('SAMPLE_ROWS_ARE_READ_ONLY');
   if (args.from === undefined) {

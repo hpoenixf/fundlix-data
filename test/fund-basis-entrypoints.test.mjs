@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { compareFundColumnBasis, fundObservation, selectFundObservation, selectFundHistory } from '../src/index.mts';
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { compareFundColumnBasis, compareFundObservations, fundObservation, selectFundObservation, selectFundHistory } from '../src/index.mts';
 import { profile, sibling, fundRows, knownBy, levels } from '../examples/research-inputs.mjs';
 
 const sample = JSON.parse(readFileSync(new URL('../examples/fund-observations.v1.json', import.meta.url), 'utf8'));
@@ -140,4 +141,63 @@ test('discover basis operation in existing local dataset and tool, keeping exact
   assert.equal(catalog[1].basisComparison.operation, 'compare-basis');
   assert.equal(catalog[1].basisComparison.resultSchemaVersion, 'fundlix-fund-column-basis@1');
   assert.equal(Object.hasOwn(catalog[0], 'basisComparison'), false);
+});
+
+
+test('ordinary local CLI and MCP preserve values without promoting caller-supplied identity evidence', () => {
+  const query = sample.query;
+  const asserted = { ...nav, source: { provider: 'example-a', reference: 'synthetic:example-a', identityEvidence: 'verified-response' } };
+  const other = { ...asserted, source: { provider: 'example-b', reference: 'synthetic:example-b', identityEvidence: 'verified-response' } };
+  const expectedRow = { ...asserted, source: { ...asserted.source, identityEvidence: 'request-only' } };
+  const expectedOther = { ...other, source: { ...other.source, identityEvidence: 'request-only' } };
+  const fixture = rows => ({ ...sample, observations: rows });
+  const local = (args, input) => spawnSync(process.execPath, ['src/cli.mts', ...args], {
+    input: JSON.stringify(input), env: {}, encoding: 'utf8', timeout: 10000
+  });
+  const parse = (result, exit = 0) => {
+    assert.equal(result.status, exit, result.stderr);
+    assert.equal(result.stderr, '');
+    return JSON.parse(result.stdout);
+  };
+  const expectedPoint = selectFundObservation(query, [expectedRow]);
+  const from = '2028-02-28';
+  const expectedHistory = selectFundHistory(query, [expectedRow], from);
+  const actualPoint = parse(local(['--input', '-'], fixture([asserted])));
+  const actualHistory = parse(local(['--input', '-', '--from', from], fixture([asserted])));
+  const base = { dataset: 'fund-observations.local', query, observations: [asserted] };
+  const mcpResults = mcp([tool(base), tool({ ...base, from })]);
+  const point = mcpResults.get(2).structuredContent;
+  const history = mcpResults.get(3).structuredContent;
+  assert.deepEqual(actualPoint, expectedPoint);
+  assert.deepEqual(point, expectedPoint);
+  assert.deepEqual(actualHistory, expectedHistory);
+  assert.deepEqual(history.items, expectedHistory.days);
+  assert.deepEqual(history.latestAvailable, expectedHistory.latestAvailable);
+  assert.equal(history.nextCursor, null);
+
+  const dir = mkdtempSync(join(process.cwd(), '.local-fund-fixture-'));
+  try {
+    const file = join(dir, 'caller.json');
+    writeFileSync(file, JSON.stringify(fixture([asserted])));
+    assert.deepEqual(parse(local(['--input', file, '--source', '-'], [other])), selectFundObservation(query, [expectedOther]));
+    assert.deepEqual(parse(local(['--input', file, '--source', '-', '--from', from], [other])), selectFundHistory(query, [expectedOther], from));
+    const expected = compareFundObservations(query, [expectedRow], [expectedOther]);
+    assert.equal(expected.status, 'unverified');
+    assert.equal(expected.difference, null);
+    assert.deepEqual(parse(local(['--input', file, '--compare', '-'], [other]), 1), expected);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+
+  // A trusted application can still supply already verified response records
+  // directly to the SDK. Synthetic and request-only local classifications stay intact.
+  assert.equal(compareFundObservations(query, [asserted], [other]).status, 'match');
+  for (const row of [nav, expectedRow])
+    assert.deepEqual(parse(local(['--input', '-'], fixture([row]))), selectFundObservation(query, [row]));
+
+  const bad = { ...asserted, source: { provider: 'example-a', reference: 'synthetic:example-a' } };
+  const rejected = local(['--input', '-'], fixture([bad]));
+  assert.equal(rejected.status, 1);
+  assert.equal(rejected.stdout, '');
+  assert.match(rejected.stderr, /FUND_DATA_INVALID_CONTRACT/);
 });

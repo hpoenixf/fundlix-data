@@ -14,7 +14,7 @@ import { readHiThinkUnitNav, readHiThinkNavMonth } from './hithink-nav.mts';
 import { createSecEdgarReader, SecEdgarError } from './sec-edgar-annual-revenue.mts';
 import { mcpCliHelp, startMcpServer } from './mcp-server.mts';
 import { findRoute } from './source-guide.mts';
-import { compareLocalFundColumnBasis } from './fund-basis-input.mts';
+import { callerFundObservation, compareLocalFundColumnBasis } from './fund-basis-input.mts';
 
 function localJson(file: string | URL) {
   const fd = file === '-' ? 0 : openSync(file, 'r');
@@ -229,14 +229,15 @@ try {
       throw Error('FUND_DATA_INVALID_INPUT');
     const rows = action ? localJson(rowsFile) : data.observations;
     if (!Array.isArray(rows)) throw Error('FUND_DATA_INVALID_INPUT');
+    const localRows = rows.map(callerFundObservation);
     if (history) {
-      console.log(JSON.stringify(selectFundHistory(data.query, rows, args.at(-1)!), null, 2));
+      console.log(JSON.stringify(selectFundHistory(data.query, localRows, args.at(-1)!), null, 2));
     } else if (compare) {
-      const report = compareFundObservations(data.query, data.observations, rows, tolerance);
+      const report = compareFundObservations(data.query, data.observations.map(callerFundObservation), localRows, tolerance);
       console.log(JSON.stringify(report, null, 2));
       if (report.status !== 'match') process.exitCode = 1;
     } else {
-      console.log(JSON.stringify(await readFund(data.query, rows), null, 2));
+      console.log(JSON.stringify(await readFund(data.query, localRows), null, 2));
     }
   }
 } catch (error) {
