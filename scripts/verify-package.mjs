@@ -194,6 +194,10 @@ try {
   const demo = invoke();
   assert.equal(demo.status, 0, demo.stderr);
   assert.equal(JSON.parse(demo.stdout).observation.source.identityEvidence, 'synthetic');
+  const sampleNav = (on) => ({
+    fund: { market: 'SSE', code: '510300', shareClass: null },
+    metric: 'unit-nav', on, knownBy: null
+  });
   // The documented absolute launch tuple must work outside the npm consumer project.
   // Keep the .bin test below as separate coverage of the project-local entry.
   const hostCwd = mkdtempSync(join(tmpdir(), 'fundlix-mcp-host-'));
@@ -208,17 +212,46 @@ try {
         { jsonrpc: '2.0', id: 2, method: 'tools/list' },
         { jsonrpc: '2.0', id: 3, method: 'tools/call', params: {
           name: 'query_data', arguments: { dataset: 'fund-observations.local', query: { operation: 'compare-basis', ...basisQuery } }
-        } }
+        } },
+        // The actual installed server must retain the dated sample contract,
+        // not just the source-level CLI/stdio parity test.
+        ...['2028-02-29', '2028-03-02', '2028-02-30'].map((on, index) => ({
+          jsonrpc: '2.0', id: 4 + index, method: 'tools/call', params: {
+            name: 'query_data', arguments: { dataset: 'fund-observations.sample', query: sampleNav(on) }
+          }
+        }))
       ].map((message) => JSON.stringify(message)).join('\n') + '\n'
     });
     assert.equal(crossCwd.status, 0, crossCwd.error?.message ?? crossCwd.stderr);
-    const replies = new Map(crossCwd.stdout.trim().split('\n').map(line => {
-      const { id, result } = JSON.parse(line);
-      return [id, result];
-    }));
+    assert.equal(crossCwd.stderr, '');
+    const frames = crossCwd.stdout.trim().split('\n').map((line) => JSON.parse(line));
+    assert.deepEqual(frames.map(({ id }) => id).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6]);
+    const replies = new Map(frames.map(({ id, result }) => [id, result]));
     assert.equal(replies.get(1)?.serverInfo.version, pkg.version);
     assert.deepEqual(replies.get(2)?.tools.map(tool => tool.name).sort(), ['describe_data', 'list_data', 'query_data']);
     assert.deepEqual(replies.get(3)?.structuredContent, basisResult);
+    const available = replies.get(4);
+    assert.ok(!available.isError);
+    assert.deepEqual(available.structuredContent, JSON.parse(demo.stdout));
+    const { status, observation } = available.structuredContent;
+    assert.equal(status, 'available');
+    assert.equal(observation.value, '1.2345');
+    assert.equal(observation.observedOn, '2028-02-29');
+    assert.equal(observation.metric, 'unit-nav');
+    assert.equal(observation.currency, 'CNY');
+    assert.equal(observation.unit, 'currency-per-share');
+    assert.equal(observation.source.identityEvidence, 'synthetic');
+    const missing = replies.get(5);
+    assert.ok(!missing.isError);
+    assert.equal(missing.structuredContent.status, 'missing');
+    assert.equal(missing.structuredContent.observation, null);
+    const invalid = replies.get(6);
+    assert.equal(invalid.isError, true);
+    assert.deepEqual(invalid.structuredContent, {
+      error: 'FUND_DATA_INVALID_CONTRACT',
+      diagnostic: { field: 'query.on', reason: 'invalid-calendar-date' }
+    });
+    assert.equal(invalid.content[0].text, 'FUND_DATA_INVALID_CONTRACT');
   } finally {
     rmSync(hostCwd, { recursive: true, force: true });
   }
@@ -246,12 +279,7 @@ try {
             name: 'query_data',
             arguments: {
               dataset: 'fund-observations.sample',
-              query: {
-                fund: { market: 'SSE', code: '510300', shareClass: null },
-                metric: 'unit-nav',
-                on: '2028-02-29',
-                knownBy: null
-              }
+              query: sampleNav('2028-02-29')
             }
           }
         }),
