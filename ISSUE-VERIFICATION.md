@@ -17,3 +17,13 @@ Base [b837a95](https://github.com/hpoenixf/fundlix-data/commit/b837a95). These c
 | [#16](https://github.com/hpoenixf/fundlix-data/issues/16) | [Yahoo terms review and manual link](PROVIDERS.md). | No automated integration under the reviewed terms. |
 
 Run `npm ci --ignore-scripts`, `npm test` and `npm run verify:package` using a supported Node version. For the historical Fundlix CLI compatibility suite, run `node scripts/verify-package.mjs --host /path/to/fundlix` after building. The host checkout must contain commit 61d1ae56. All provider responses in these suites are synthetic.
+
+## Real Codex host discovery checkpoint · 2026-12-30 ([#42](https://github.com/hpoenixf/fundlix-data/issues/42))
+
+On Linux with Node 24.24.0 and Codex CLI 0.172.0-alpha.2, a clean, disposable `CODEX_HOME` registered `node /absolute/path/to/fundlix-data/src/mcp-cli.mts` from source commit `89be3175d275d90c76b63b2cc6de2d216f796b3b` with no public-source flags, account credentials or model turns.
+
+- Codex `mcp list` reported the registration enabled. A separate, initialized Codex app-server `mcpServerStatus/list` returned Data server version `1.7.0`, no discovery error, and `list_data`, `describe_data` and `query_data`; all three advertised read-only, closed-world annotations. The query schema exposed the synthetic sample, explicit local observations and cutoff-bound offline SOFR replay. This was actual client discovery, not merely a configuration check.
+- After `codex mcp remove fundlix-data` in that disposable home, `mcp list` showed no servers and a fresh app-server lookup returned an empty list. This verifies removal in a fresh client process, not revocation of an already-running session or previously obtained data.
+- The existing `node --test test/mcp-server.test.mjs` suite passed 21/21 on the same source, including the CLI/stdio parity cases for the 510300 synthetic unit NAV, missing day and invalid calendar date. Those results are protocol-level evidence, not Codex model answers.
+
+The official npm cold download did not complete, and an isolated app-server thread could not start because its local runtime required a user-owned mode-0700 socket directory. No direct client tool call or model answer was obtained; a second real AI client remains untested. #42 stays open until the package installation and both actual client query/answer and removal paths have their own evidence.
