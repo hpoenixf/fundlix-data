@@ -59,7 +59,7 @@ Run `node examples/research.mjs --columns` from the built checkout (or run the i
 
 ### Use the same basis check through the local CLI or MCP
 
-The SDK still exposes `compareFundColumnBasis(left, right, knownBy)`. For the new local CLI mode, supply a JSON object `{ "schemaVersion": "fundlix-fund-column-basis-input@1", "left": FundColumn, "right": FundColumn, "knownBy": "YYYY-MM-DD" }`, using the exact two original column objects described above. The existing input-file/stdin size limit of 128 KiB applies; no source paths are fetched from the column objects, no tolerance or history option applies, and no calculation or network read occurs.
+The SDK still exposes `compareFundColumnBasis(left, right, knownBy)`. From 1.8.0, for the local CLI mode, supply a JSON object `{ "schemaVersion": "fundlix-fund-column-basis-input@1", "left": FundColumn, "right": FundColumn, "knownBy": "YYYY-MM-DD" }`, using the exact two original column objects described above. The existing input-file/stdin size limit of 128 KiB applies; no source paths are fetched from the column objects, no tolerance or history option applies, and no calculation or network read occurs.
 
 ```sh
 # In a built source checkout:
