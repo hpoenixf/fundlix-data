@@ -44,6 +44,8 @@
     "@types/node": "24.10.1",
     "typescript": "5.9.3"
   },
+  "homepage": "https://fundlix.net/developers/data/",
+  "keywords": ["fund-data", "net-asset-value", "data-provenance", "model-context-protocol"],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/hpoenixf/fundlix-data.git"

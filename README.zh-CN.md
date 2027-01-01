@@ -1,12 +1,12 @@
 # Fundlix Data · 独立数据包
 
-[English](README.md) · [开发者文档](https://fundlix.net/zh-CN/developers/data/) · [接入数据源](CONNECT.zh-CN.md) · [MCP 指南](MCP.md) · [变更记录](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md)
+[English](README.md) · [开发者文档](https://fundlix.net/zh-CN/developers/data/) · [接入数据源](CONNECT.zh-CN.md) · [MCP 指南](MCP.md) · [变更记录](CHANGELOG.md) · [参与贡献](https://github.com/hpoenixf/fundlix-data/blob/main/CONTRIBUTING.md)
 
 **同一只 ETF，交易所的收盘价和基金公司公布的单位净值，为什么对不上？**
 
 先看你查的是哪个指标。Fundlix Data 会把数值、日期、单位和来源一起列出来，方便你逐项核对。
 
-1.8.0 正式发布后，用受支持的 Node.js 和 npm 在空目录运行下面的命令。首次下载需要联网，示例可以离线运行，无需密钥、模型或数据库。试用未发布的源码时，请先在本地构建并安装 tarball。
+用受支持的 Node.js 和 npm 在空目录运行已发布的 1.8.0 示例。首次下载需要联网，示例可以离线运行，无需密钥、模型或数据库。试用未发布的源码时，请先在本地构建并安装 tarball。
 
 ```sh
 npm exec --yes --ignore-scripts --package=@fundlix/data@1.8.0 -- fundlix-data

@@ -1,10 +1,10 @@
 # Fundlix Data
 
-[中文指南](README.zh-CN.md) · [Developer docs](https://fundlix.net/developers/data/) · [Connect a source](CONNECT.md) · [MCP guide](MCP.md) · [Changes](CHANGELOG.md) · [2.0 roadmap](https://github.com/hpoenixf/fundlix/issues/481) · [Contribute](CONTRIBUTING.md)
+[中文指南](README.zh-CN.md) · [Developer docs](https://fundlix.net/developers/data/) · [Connect a source](CONNECT.md) · [MCP guide](MCP.md) · [Changes](CHANGELOG.md) · [2.0 roadmap](https://github.com/hpoenixf/fundlix/issues/481) · [Contribute](https://github.com/hpoenixf/fundlix-data/blob/main/CONTRIBUTING.md)
 
 **Read a financial observation with its source, date and units intact, without confusing a closing price with unit NAV.**
 
-Once 1.8.0 is published, run the sample in an empty directory with supported Node.js and npm. Download requires npm access; the sample uses no API key, model or database. For an unreleased source checkout, build and install its local tarball instead.
+Run the published 1.8.0 sample in an empty directory with a supported Node.js version and npm. The first download needs network access; the sample runs offline without an API key, model or database. For an unreleased source checkout, build and install its local tarball instead.
 
 ```sh
 npm exec --yes --ignore-scripts --package=@fundlix/data@1.8.0 -- fundlix-data
