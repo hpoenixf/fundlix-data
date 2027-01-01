@@ -2,9 +2,11 @@
 
 [English](README.md) · [开发者文档](https://fundlix.net/zh-CN/developers/data/) · [接入数据源](CONNECT.zh-CN.md) · [MCP 指南](MCP.md) · [变更记录](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md)
 
-**查一条金融数据，数值、日期、单位和来源一起拿到，不把收盘价当单位净值。**
+**同一只 ETF，交易所的收盘价和基金公司公布的单位净值，为什么对不上？**
 
-1.8.0 正式发布后，空目录中用受支持的 Node.js 和 npm 运行已发布包。首次安装用 npm；样例离线，不用 Key、模型或数据库。未发布的源码版本请构建并安装本地 tarball。
+先看你查的是哪个指标。Fundlix Data 会把数值、日期、单位和来源一起列出来，方便你逐项核对。
+
+1.8.0 正式发布后，用受支持的 Node.js 和 npm 在空目录运行下面的命令。首次下载需要联网，示例可以离线运行，无需密钥、模型或数据库。试用未发布的源码时，请先在本地构建并安装 tarball。
 
 ```sh
 npm exec --yes --ignore-scripts --package=@fundlix/data@1.8.0 -- fundlix-data
@@ -19,7 +21,7 @@ npm exec --yes --ignore-scripts --package=@fundlix/data@1.8.0 -- fundlix-data
 "reference": "synthetic:unit-nav"
 ```
 
-这是合成单位净值，不是实盘行情。
+这里的 `unit-nav` 指单位净值。`1.2345` 是示例为 2028 年 2 月 29 日设定的虚构数值，不能当作当天的收盘价或实盘行情。
 
 <details>
 <summary>版本、兼容范围与项目内安装</summary>
