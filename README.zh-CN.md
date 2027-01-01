@@ -4,10 +4,10 @@
 
 **查一条金融数据，数值、日期、单位和来源一起拿到，不把收盘价当单位净值。**
 
-空目录中用受支持的 Node.js 和 npm 运行已发布包。首次安装用 npm；样例离线，不用 Key、模型或数据库。未发布的源码版本请构建并安装本地 tarball。
+1.8.0 正式发布后，空目录中用受支持的 Node.js 和 npm 运行已发布包。首次安装用 npm；样例离线，不用 Key、模型或数据库。未发布的源码版本请构建并安装本地 tarball。
 
 ```sh
-npm exec --yes --ignore-scripts --package=@fundlix/data@1.7.0 -- fundlix-data
+npm exec --yes --ignore-scripts --package=@fundlix/data@1.8.0 -- fundlix-data
 ```
 
 实际 JSON 节选：
@@ -24,7 +24,9 @@ npm exec --yes --ignore-scripts --package=@fundlix/data@1.7.0 -- fundlix-data
 <details>
 <summary>版本、兼容范围与项目内安装</summary>
 
-1.7.0 支持 Node 22.23.2–22.x、24.12.0–24.x、25.9.0–25.x 和 26.15.1–26.x。无需 Fundlix Runtime、界面或账户。
+1.8.0 支持 Node 22.23.2–22.x、24.12.0–24.x、25.9.0–25.x 和 26.15.1–26.x。无需 Fundlix Runtime、界面或账户。
+
+1.8.0 新增离线[区间端点口径核对](API.md#check-two-exact-fund-interval-endpoints)、[年度费率公告](API.md#read-an-explicitly-supplied-fund-fee-announcement)与[整份持仓披露](API.md#read-a-supplied-fund-holdings-disclosure-without-inventing-coverage)读取。现有 CLI 和 MCP 本地数据集均可执行[基金数据口径核对](API.md#use-the-same-basis-check-through-the-local-cli-or-mcp)。只检查已提供的证据，不增加实盘行情权限，也不计算投资收益。详见[变更记录](CHANGELOG.md#180)。
 
 1.7.0 新增离线[基金数据口径核对](API.md#check-whether-two-fund-data-columns-can-be-compared)，MCP 数据发现也复用同一份指标解释。明确净值、价格、现金分红和基准能否直接比较，不把累计净值当成分红再投资收益、不猜复权方式，也不重复计入分红。MCP 帮助和会话说明清楚区分实际启用的公开数据读取与默认离线模式。详见[变更记录](CHANGELOG.md#170)。
 
@@ -51,7 +53,7 @@ npm install --save-exact --ignore-scripts @fundlix/data@latest
 ./node_modules/.bin/fundlix-data
 ```
 
-要复现固定版本，改用 `npm install --save-exact --ignore-scripts @fundlix/data@1.7.0`。安装需要访问 npm，演示不联网。试未发布的源码分支时，请构建并安装本地 tarball。
+要复现固定版本，改用 `npm install --save-exact --ignore-scripts @fundlix/data@1.8.0`。安装需要访问 npm，演示不联网。试未发布的源码分支时，请构建并安装本地 tarball。
 
 样例查到的是 2028-02-29 的**合成单位净值 `1.2345`**。请同时核对指标、观察日期和来源：同一份样例中的收盘价不能当作单位净值。这个命令没有访问行情供应商，也没有验证你的商业数据授权。
 
