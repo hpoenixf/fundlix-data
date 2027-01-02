@@ -16,12 +16,31 @@ npm exec --yes --ignore-scripts --package=@fundlix/data@1.8.0 -- fundlix-data
 
 ```text
 "metric": "unit-nav",
+"currency": "CNY",
+"unit": "currency-per-share",
 "value": "1.2345",
 "observedOn": "2028-02-29",
+"provider": "fixture",
 "reference": "synthetic:unit-nav"
 ```
 
 这里的 `unit-nav` 指单位净值。`1.2345` 是示例为 2028 年 2 月 29 日设定的虚构数值，不能当作当天的收盘价或实盘行情。
+
+![合成样例 SSE 510300：2028-02-29 单位净值 1.2345 元每份，来源 synthetic:unit-nav；收盘价 1.3200 元每份，来源 synthetic:daily-close。2028-02-28 单位净值缺失，observation 为 null，不是零。](assets/data-provenance.zh-CN.svg)
+
+默认查询只读取单位净值。随附合成样例中另一条记录才是收盘价（`close`），两者指标不同。若指定日期没有对应记录，返回 `missing`，且 `observation: null`，并非实测数值为零。
+
+<details>
+<summary>查看合成样例并复算缺失日期</summary>
+
+```sh
+npm exec --yes --ignore-scripts --package=@fundlix/data@1.8.0 -- fundlix-data --example > sample.json
+npm exec --yes --ignore-scripts --package=@fundlix/data@1.8.0 -- fundlix-data --input sample.json --from 2028-02-28
+```
+
+第一条命令保存同一份合成资料（含收盘价记录）；第二条命令返回 2 月 28 日净值缺失、2 月 29 日净值可用。演示不会访问行情供应商。正式使用时，参阅[数据源与授权指南](PROVIDERS.md)，区分官方公开数据和需要得到授权的供应商数据。
+
+</details>
 
 <details>
 <summary>版本、兼容范围与项目内安装</summary>
