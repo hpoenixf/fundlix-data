@@ -14,12 +14,31 @@ Excerpt from the actual JSON:
 
 ```text
 "metric": "unit-nav",
+"currency": "CNY",
+"unit": "currency-per-share",
 "value": "1.2345",
 "observedOn": "2028-02-29",
+"provider": "fixture",
 "reference": "synthetic:unit-nav"
 ```
 
 This is a synthetic unit NAV, not a live market quote.
+
+![Synthetic SSE 510300 on 2028-02-29: NAV 1.2345 CNY per share from synthetic:unit-nav, and close 1.3200 CNY per share from synthetic:daily-close. 2028-02-28 NAV is missing, with observation null, not zero.](assets/data-provenance.en.svg)
+
+The default query reads only unit NAV. Another row in the same bundled fixture holds closing price (`close`); it is not the same metric. A date without an exact observation is `missing` with `observation: null`, not a measured zero.
+
+<details>
+<summary>Inspect the fixture and reproduce the missing date</summary>
+
+```sh
+npm exec --yes --ignore-scripts --package=@fundlix/data@1.8.0 -- fundlix-data --example > sample.json
+npm exec --yes --ignore-scripts --package=@fundlix/data@1.8.0 -- fundlix-data --input sample.json --from 2028-02-28
+```
+
+The first command saves the same synthetic fixture (including the close row). The second returns a missing NAV on February 28 and an available NAV on February 29. This demo never contacts a data vendor. Separately, [the provider guide](PROVIDERS.md) distinguishes official public sources from vendor data that needs authorization.
+
+</details>
 
 <details>
 <summary>Versions, supported Node.js releases, and project installation</summary>

@@ -31,6 +31,8 @@ try {
     'LICENSE',
     'README.md',
     'README.zh-CN.md',
+    'assets/data-provenance.en.svg',
+    'assets/data-provenance.zh-CN.svg',
     'CONNECT.md',
     'CONNECT.zh-CN.md',
     'PROVIDERS.md',
